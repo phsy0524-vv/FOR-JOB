@@ -155,7 +155,7 @@ export function HomePage() {
             {[
               { label: '모집 중 공고', value: openJobs.length },
               { label: '참여 기업', value: db.companyProfiles.length },
-              { label: '등록 대학생', value: db.studentProfiles.length },
+              { label: '등록 대학생', value: db.publicStats?.students ?? db.studentProfiles.length },
             ].map((s) => (
               <div key={s.label}>
                 <dt className="text-xs text-slate-500 sm:text-sm">{s.label}</dt>

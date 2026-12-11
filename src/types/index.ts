@@ -196,4 +196,6 @@ export interface Database {
   jobPosts: JobPost[]
   applications: Application[]
   bookmarks: Bookmark[]
+  /** Supabase 모드: 학생 프로필은 RLS로 숨겨지므로 공개 통계만 별도로 받습니다. */
+  publicStats?: { students: number }
 }

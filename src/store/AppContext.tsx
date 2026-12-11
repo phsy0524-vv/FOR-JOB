@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { CompanyProfile, Database, JobPost, StudentProfile, User } from '../types'
 import {
+  SCHEMA_VERSION,
   STORAGE_KEYS,
   loadDatabase,
   loadSessionUserId,
@@ -8,7 +9,9 @@ import {
   saveDatabase,
   saveSessionUserId,
 } from '../services/storage'
+import { friendlyAuthError, isSupabaseMode, loadRemoteDatabase, persistRemoteChanges, supabase } from '../services/supabase'
 import { DomainError } from '../services/operations'
+import { certifications, industries, jobCategories, majors, regions, skills } from '../data/masterData'
 import { computeMatch, type MatchResult } from '../lib/matching'
 
 export interface Toast {
@@ -17,19 +20,29 @@ export interface Toast {
   message: string
 }
 
+export type SignUpResult = { ok: true; needsEmailConfirm: boolean } | { ok: false; error: string }
+
 interface AppState {
+  /** 'local' = LocalStorage 데모 모드, 'supabase' = 실제 DB·로그인 */
+  mode: 'local' | 'supabase'
+  /** Supabase 모드에서 첫 데이터 로딩이 끝났는지 */
+  ready: boolean
   db: Database
   currentUser: User | null
   studentProfile: StudentProfile | null
   companyProfile: CompanyProfile | null
-  /** 시연용 데모 계정 전환 (실제 인증 아님) */
+  /** [데모 모드] 시연용 계정 전환 (실제 인증 아님). Supabase 모드에서는 로그아웃(null)만 허용 */
   switchUser: (userId: string | null) => void
+  /** [Supabase 모드] 이메일 로그인·가입 */
+  signIn: (email: string, password: string) => Promise<string | null>
+  signUp: (email: string, password: string, role: 'student' | 'company', displayName: string) => Promise<SignUpResult>
   /**
-   * 비즈니스 연산 실행: 성공 시 저장 후 결과 반환, 실패 시 오류 토스트 후 null.
-   * fn은 operations.ts의 순수 함수를 감싼 것이어야 합니다.
+   * 비즈니스 연산 실행. 화면에는 즉시 반영하고(낙관적 업데이트) 저장소에 기록합니다.
+   * 실패 시 오류 토스트 후 null. Supabase 저장이 서버에서 거부되면 최신 데이터로 되돌립니다.
    */
   mutate: <T>(fn: (db: Database) => { db: Database; result: T }, successMessage?: string) => T | null
   resetDemo: () => void
+  reload: () => Promise<void>
   toasts: Toast[]
   notify: (message: string, tone?: Toast['tone']) => void
   dismissToast: (id: number) => void
@@ -39,11 +52,33 @@ interface AppState {
 
 const AppContext = createContext<AppState | null>(null)
 
+function masterOnlyDatabase(): Database {
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    industries,
+    jobCategories,
+    majors,
+    skills,
+    certifications,
+    regions,
+    users: [],
+    studentProfiles: [],
+    companyProfiles: [],
+    jobPosts: [],
+    applications: [],
+    bookmarks: [],
+  }
+}
+
 export function AppProvider({ children }: { children: ReactNode }) {
-  const initial = useMemo(() => loadDatabase(), [])
+  const initial = useMemo(
+    () => (isSupabaseMode ? { db: masterOnlyDatabase(), recovered: false } : loadDatabase()),
+    [],
+  )
   const [db, setDb] = useState<Database>(initial.db)
   const dbRef = useRef(db)
-  const [userId, setUserId] = useState<string | null>(() => loadSessionUserId())
+  const [userId, setUserId] = useState<string | null>(() => (isSupabaseMode ? null : loadSessionUserId()))
+  const [ready, setReady] = useState(!isSupabaseMode)
   const [toasts, setToasts] = useState<Toast[]>([])
   const toastSeq = useRef(0)
 
@@ -57,40 +92,64 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [dismissToast],
   )
 
+  const setDatabase = useCallback((next: Database) => {
+    dbRef.current = next
+    setDb(next)
+  }, [])
+
+  // ───────────── Supabase 모드: 세션 구독 + 데이터 로딩 ─────────────
+
+  const reload = useCallback(async () => {
+    if (!isSupabaseMode) return
+    try {
+      setDatabase(await loadRemoteDatabase())
+    } catch (err) {
+      console.error(err)
+      notify('데이터를 불러오지 못했습니다. 네트워크 상태를 확인해 주세요.', 'error')
+    } finally {
+      setReady(true)
+    }
+  }, [notify, setDatabase])
+
+  useEffect(() => {
+    if (!supabase) return
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      // 로그인 사용자가 바뀌면 RLS로 볼 수 있는 데이터도 달라지므로 다시 불러옵니다.
+      if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'USER_UPDATED') {
+        setReady(false)
+        setUserId(session?.user.id ?? null)
+        // 콜백 안에서 Supabase를 바로 호출하면 교착될 수 있어 다음 틱으로 미룹니다.
+        window.setTimeout(() => void reload(), 0)
+      }
+    })
+    return () => data.subscription.unsubscribe()
+  }, [reload])
+
+  // ───────────── 데모 모드: 손상 복구 안내 + 다른 탭 동기화 ─────────────
+
   useEffect(() => {
     if (initial.recovered) notify('저장된 데이터를 읽을 수 없어 시연용 기본 데이터로 초기화했습니다.', 'info')
   }, [initial.recovered, notify])
 
-  // 다른 탭에서 데이터가 바뀌면 동기화
   useEffect(() => {
+    if (isSupabaseMode) return
     const onStorage = (e: StorageEvent) => {
-      if (e.key === STORAGE_KEYS.DB_KEY) {
-        const next = loadDatabase().db
-        dbRef.current = next
-        setDb(next)
-      }
+      if (e.key === STORAGE_KEYS.DB_KEY) setDatabase(loadDatabase().db)
       if (e.key === STORAGE_KEYS.SESSION_KEY) setUserId(loadSessionUserId())
     }
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
-  }, [])
+  }, [setDatabase])
 
-  const commit = useCallback(
-    (next: Database) => {
-      dbRef.current = next
-      setDb(next)
-      if (!saveDatabase(next)) notify('브라우저 저장 공간에 저장하지 못했습니다. 새로고침 시 변경 사항이 사라질 수 있습니다.', 'error')
-    },
-    [notify],
-  )
+  // ───────────── 공통 연산 ─────────────
 
   const mutate = useCallback(
     <T,>(fn: (db: Database) => { db: Database; result: T }, successMessage?: string): T | null => {
+      const prev = dbRef.current
+      let next: Database
+      let result: T
       try {
-        const { db: next, result } = fn(dbRef.current)
-        commit(next)
-        if (successMessage) notify(successMessage, 'success')
-        return result
+        ;({ db: next, result } = fn(prev))
       } catch (err) {
         if (err instanceof DomainError) notify(err.message, 'error')
         else {
@@ -99,22 +158,59 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
         return null
       }
+      setDatabase(next)
+      if (isSupabaseMode) {
+        persistRemoteChanges(prev, next).catch((err: unknown) => {
+          console.error(err)
+          notify('서버에 저장하지 못해 변경을 취소했습니다. 권한이나 입력값을 확인해 주세요.', 'error')
+          void reload()
+        })
+      } else if (!saveDatabase(next)) {
+        notify('브라우저 저장 공간에 저장하지 못했습니다. 새로고침 시 변경 사항이 사라질 수 있습니다.', 'error')
+      }
+      if (successMessage) notify(successMessage, 'success')
+      return result
     },
-    [commit, notify],
+    [notify, reload, setDatabase],
   )
 
   const switchUser = useCallback((id: string | null) => {
+    if (supabase) {
+      if (id === null) void supabase.auth.signOut()
+      return
+    }
     saveSessionUserId(id)
     setUserId(id)
   }, [])
 
+  const signIn = useCallback(async (email: string, password: string) => {
+    if (!supabase) return '로그인 서버가 설정되지 않았습니다.'
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
+    return error ? friendlyAuthError(error.message) : null
+  }, [])
+
+  const signUp = useCallback(
+    async (email: string, password: string, role: 'student' | 'company', displayName: string): Promise<SignUpResult> => {
+      if (!supabase) return { ok: false, error: '로그인 서버가 설정되지 않았습니다.' }
+      const { data, error } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: { data: { role, display_name: displayName.trim() } },
+      })
+      if (error) return { ok: false, error: friendlyAuthError(error.message) }
+      // 같은 이메일이 이미 있으면 Supabase는 오류 대신 identities가 빈 사용자를 돌려줍니다.
+      if (data.user && data.user.identities?.length === 0) return { ok: false, error: '이미 가입된 이메일입니다. 로그인해 주세요.' }
+      return { ok: true, needsEmailConfirm: !data.session }
+    },
+    [],
+  )
+
   const resetDemo = useCallback(() => {
-    const next = resetDatabase()
-    dbRef.current = next
-    setDb(next)
+    if (isSupabaseMode) return
+    setDatabase(resetDatabase())
     switchUser(null)
     notify('시연 데이터를 초기 상태로 되돌렸습니다.', 'info')
-  }, [notify, switchUser])
+  }, [notify, setDatabase, switchUser])
 
   const currentUser = useMemo(() => db.users.find((u) => u.id === userId) ?? null, [db.users, userId])
   const studentProfile = useMemo(
@@ -146,13 +242,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
   )
 
   const value: AppState = {
+    mode: isSupabaseMode ? 'supabase' : 'local',
+    ready,
     db,
     currentUser,
     studentProfile,
     companyProfile,
     switchUser,
+    signIn,
+    signUp,
     mutate,
     resetDemo,
+    reload,
     toasts,
     notify,
     dismissToast,

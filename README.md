@@ -67,8 +67,36 @@ src/
 `masterData.ts`의 `industries`에 산업을 추가하고 `jobCategories`/`majors`/`skills`/`certifications`에
 `industryId`를 연결하면 UI·필터·매칭이 그대로 동작합니다. 브랜드 색은 `src/index.css`의 `--color-brand-*` 토큰만 바꾸면 됩니다.
 
-## 백엔드(Supabase 등) 연동 시
+## Supabase 연동 (실제 DB·로그인)
 
-- `services/storage.ts`의 load/save를 API 호출로 교체
-- `services/operations.ts`의 권한·검증 규칙을 서버(RLS/RPC)에서 동일하게 재검증
-- `User.role`에 `admin`이 예약되어 있어 관리자 기능을 추가할 수 있습니다
+환경 변수가 없으면 **LocalStorage 데모 모드**, 있으면 **Supabase 모드**(이메일 로그인, 데이터 공유)로 동작합니다.
+
+1. [supabase.com](https://supabase.com)에서 새 프로젝트 생성 (Region: Northeast Asia (Seoul) 권장)
+2. **SQL Editor**에서 `supabase/migrations/0001_init.sql` → `supabase/seed.sql` 순서로 실행
+3. **Authentication → Sign In / Providers → Email**: 베타 기간에는 *Confirm email*을 끄면 가입 즉시 로그인됩니다.
+   켜 둘 경우 **Authentication → URL Configuration**의 Site URL을 배포 주소로 설정하세요.
+4. **Project Settings → API**의 Project URL과 anon(publishable) 키를 아래에 입력
+   - 로컬: `.env.example`을 `.env.local`로 복사 후 값 입력 → `npm run dev`
+   - Vercel: Settings → Environment Variables에 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` 추가 → Redeploy
+   - service_role(secret) 키는 절대 넣지 마세요.
+
+### 구조
+- `supabase/migrations/0001_init.sql`: 테이블, 제약조건, 가입 트리거, RLS 정책(권한은 서버에서 보장)
+- `supabase/seed.sql`: 샘플 데이터 (`npm run seed:sql`로 재생성, 날짜는 실행 시점 기준 상대값)
+- `src/services/supabase.ts`: 로그인 사용자 권한으로 데이터 로딩, 변경분 저장
+- `src/services/sync.ts`: 화면의 변경 전/후를 비교해 바뀐 행·컬럼만 서버로 전송
+
+### 권한 요약 (RLS)
+| 대상 | 비로그인 | 대학생 | 기업 |
+| --- | --- | --- | --- |
+| 공고·기업 정보 | 조회 | 조회 | 조회, 본인 공고 등록·수정·마감 |
+| 학생 프로필 | ✘ | 본인만 조회·수정 | 내 공고에 지원한 학생만 조회 |
+| 지원 내역 | ✘ | 본인 지원·조회, 검토 전 취소 | 내 공고 지원자 조회, 상태만 변경 |
+| 관심 공고 | ✘ | 본인만 | ✘ |
+
+회원 유형은 가입 시 정해지며 변경할 수 없고, 관리자(admin) 권한은 가입으로 얻을 수 없습니다.
+
+### 알려진 한계 (베타)
+- 데이터를 한 번에 최대 1000행까지 불러옵니다. 공고가 많아지면 서버 검색·페이지네이션이 필요합니다.
+- 매칭 점수(지원 시점)는 브라우저에서 계산해 저장합니다. 정식 서비스에서는 서버 함수로 옮기는 것이 안전합니다.
+- 비밀번호 재설정, 회원 탈퇴, 관리자 페이지는 아직 없습니다.

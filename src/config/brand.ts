@@ -11,5 +11,6 @@ export const BRAND = {
     '산림 분야의 전문 지식이 필요한 기업과 실무 경험을 원하는 대학생을 연결합니다.',
   /** 베타 서비스 대상 산업 (industries 데이터의 id) */
   betaIndustryId: 'forest',
+  betaNotice: "베타 서비스 · '가상 데이터' 표시가 있는 기업·공고는 시연용 샘플입니다.",
   contestNotice: '창업아이디어 공모전 시연용 MVP · 모든 기업·공고·인물 정보는 가상 데이터입니다.',
 } as const

@@ -9,6 +9,7 @@ import { BusinessPage, NotFoundPage, RecommendPage } from './pages/InfoPages'
 import { StudentMyPage, StudentProfilePage } from './pages/student/StudentPages'
 import { ApplicantsPage, CompanyDashboardPage, CompanyProfilePage } from './pages/company/CompanyPages'
 import { JobFormPage } from './pages/company/JobFormPage'
+import { StartRedirect } from './pages/EmailAuthPages'
 
 export default function App() {
   return (
@@ -23,6 +24,7 @@ export default function App() {
             <Route path="business" element={<BusinessPage />} />
             <Route path="login" element={<LoginPage />} />
             <Route path="signup" element={<SignupPage />} />
+            <Route path="start" element={<StartRedirect />} />
 
             <Route path="me" element={<RequireRole role="student"><StudentMyPage /></RequireRole>} />
             <Route path="me/profile" element={<RequireRole role="student"><StudentProfilePage /></RequireRole>} />

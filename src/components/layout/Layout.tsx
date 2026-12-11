@@ -30,7 +30,7 @@ const NAV = [
 ]
 
 function AccountMenu() {
-  const { currentUser, switchUser } = useApp()
+  const { currentUser, switchUser, mode } = useApp()
   // 메뉴를 연 경로를 기억해 페이지가 바뀌면 자동으로 닫히게 합니다.
   const { pathname } = useLocation()
   const [openedAt, setOpenedAt] = useState<string | null>(null)
@@ -58,7 +58,9 @@ function AccountMenu() {
           <div className="absolute right-0 z-40 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
             <div className="px-3 py-2">
               <p className="truncate text-sm font-semibold">{currentUser.displayName}</p>
-              <p className="text-xs text-slate-500">{isStudent ? '대학생 데모 계정' : '기업 데모 계정'}</p>
+              <p className="text-xs text-slate-500">
+                {isStudent ? '대학생' : '기업'} {mode === 'local' ? '데모 계정' : '회원'}
+              </p>
             </div>
             <hr className="my-1 border-slate-100" />
             {isStudent ? (
@@ -73,9 +75,11 @@ function AccountMenu() {
                 <MenuLink to="/company/profile">기업 정보 관리</MenuLink>
               </>
             )}
-            <MenuLink to="/login">
-              <RefreshCw className="size-4" /> 데모 계정 전환
-            </MenuLink>
+            {mode === 'local' && (
+              <MenuLink to="/login">
+                <RefreshCw className="size-4" /> 데모 계정 전환
+              </MenuLink>
+            )}
             <button
               onClick={() => switchUser(null)}
               className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-600 hover:bg-slate-50"
@@ -182,19 +186,21 @@ function Header() {
 }
 
 function DemoStrip() {
+  const { mode } = useApp()
   return (
     <div className="bg-brand-950 text-brand-100">
       <div className="container-page flex items-center justify-center gap-2 py-1.5 text-center text-xs">
         <Info className="size-3.5 shrink-0" aria-hidden />
-        <span>{BRAND.contestNotice}</span>
+        <span>{mode === 'supabase' ? BRAND.betaNotice : BRAND.contestNotice}</span>
       </div>
     </div>
   )
 }
 
 function Footer() {
-  const { resetDemo } = useApp()
+  const { resetDemo, mode } = useApp()
   const [confirm, setConfirm] = useState(false)
+  const isDemo = mode === 'local'
   return (
     <footer className="mt-16 border-t border-slate-200 bg-slate-50">
       <div className="container-page grid gap-8 py-10 text-sm text-slate-500 md:grid-cols-[1.5fr_1fr_1fr]">
@@ -202,9 +208,9 @@ function Footer() {
           <Logo />
           <p className="mt-3">{BRAND.tagline}</p>
           <p className="mt-3 text-xs leading-relaxed">
-            본 사이트는 창업아이디어 공모전 시연용 시제품입니다. 표시되는 기업·공고·인물은 모두 가상 데이터이며 실제 모집 공고가
-            아닙니다. 데모 계정 전환은 시연용 기능으로 실제 인증·권한 보안 기능이 아닙니다. 입력한 데이터는 이 브라우저(LocalStorage)에만
-            저장됩니다.
+            {isDemo
+              ? '본 사이트는 창업아이디어 공모전 시연용 시제품입니다. 표시되는 기업·공고·인물은 모두 가상 데이터이며 실제 모집 공고가 아닙니다. 데모 계정 전환은 시연용 기능으로 실제 인증·권한 보안 기능이 아닙니다. 입력한 데이터는 이 브라우저(LocalStorage)에만 저장됩니다.'
+              : "본 사이트는 베타 서비스입니다. '가상 데이터' 표시가 있는 기업·공고는 시연용 샘플이며 실제 모집 공고가 아닙니다."}
           </p>
         </div>
         <div>
@@ -215,7 +221,7 @@ function Footer() {
             <li><Link to="/business" className="hover:text-slate-800">기업 서비스</Link></li>
           </ul>
         </div>
-        <div>
+        {isDemo && <div>
           <p className="mb-3 font-semibold text-slate-700">시연 도구</p>
           <ul className="space-y-2">
             <li><Link to="/login" className="hover:text-slate-800">데모 계정 전환</Link></li>
@@ -231,7 +237,7 @@ function Footer() {
               )}
             </li>
           </ul>
-        </div>
+        </div>}
       </div>
     </footer>
   )
@@ -269,14 +275,24 @@ function ScrollToTop() {
   return null
 }
 
+function LoadingScreen() {
+  return (
+    <div className="flex min-h-[50vh] items-center justify-center" role="status">
+      <span className="size-8 animate-spin rounded-full border-4 border-brand-100 border-t-brand-700" aria-hidden />
+      <span className="sr-only">불러오는 중</span>
+    </div>
+  )
+}
+
 export function Layout() {
+  const { ready } = useApp()
   return (
     <div className="flex min-h-screen flex-col">
       <ScrollToTop />
       <DemoStrip />
       <Header />
       <main className="flex-1">
-        <Outlet />
+        {ready ? <Outlet /> : <LoadingScreen />}
       </main>
       <Footer />
       <Toaster />
@@ -286,7 +302,7 @@ export function Layout() {
 
 /** 역할별 접근 제어 (시연용 — 실제 보안은 백엔드에서 처리해야 함) */
 export function RequireRole({ role, children }: { role: Exclude<UserRole, 'admin'>; children: ReactNode }) {
-  const { currentUser } = useApp()
+  const { currentUser, mode } = useApp()
   const location = useLocation()
   if (!currentUser) return <Navigate to="/login" replace state={{ from: location.pathname, role }} />
   if (currentUser.role !== role) {
@@ -294,9 +310,15 @@ export function RequireRole({ role, children }: { role: Exclude<UserRole, 'admin
       <div className="container-page py-20 text-center">
         <p className="text-lg font-bold text-slate-800">{role === 'student' ? '대학생' : '기업'} 계정 전용 페이지입니다.</p>
         <p className="mt-2 text-sm text-slate-500">현재 {currentUser.role === 'student' ? '대학생' : '기업'} 계정으로 로그인되어 있습니다.</p>
-        <ButtonLink to="/login" className="mt-6">
-          데모 계정 전환
-        </ButtonLink>
+        {mode === 'local' ? (
+          <ButtonLink to="/login" className="mt-6">
+            데모 계정 전환
+          </ButtonLink>
+        ) : (
+          <ButtonLink to="/" className="mt-6">
+            홈으로
+          </ButtonLink>
+        )}
       </div>
     )
   }

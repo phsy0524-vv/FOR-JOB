@@ -6,6 +6,7 @@ import { createDemoUser } from '../services/operations'
 import { gradeLabel, nameById, namesByIds } from '../lib/lookup'
 import type { User } from '../types'
 import { Badge, Button, Field, cn } from '../components/ui'
+import { EmailLoginPage, EmailSignupPage } from './EmailAuthPages'
 
 interface FromState {
   from?: string
@@ -24,7 +25,7 @@ function DemoNotice() {
   )
 }
 
-export function LoginPage() {
+function DemoLoginPage() {
   const { db, currentUser, switchUser, notify } = useApp()
   const navigate = useNavigate()
   const state = (useLocation().state ?? {}) as FromState
@@ -113,7 +114,7 @@ export function LoginPage() {
   )
 }
 
-export function SignupPage() {
+function DemoSignupPage() {
   const { mutate, switchUser } = useApp()
   const navigate = useNavigate()
   const [role, setRole] = useState<'student' | 'company'>('student')
@@ -189,4 +190,14 @@ export function SignupPage() {
       </p>
     </div>
   )
+}
+
+export function LoginPage() {
+  const { mode } = useApp()
+  return mode === 'supabase' ? <EmailLoginPage /> : <DemoLoginPage />
+}
+
+export function SignupPage() {
+  const { mode } = useApp()
+  return mode === 'supabase' ? <EmailSignupPage /> : <DemoSignupPage />
 }

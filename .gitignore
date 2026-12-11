@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# 환경 변수 (실제 값은 커밋하지 않음)
+.env
+.env.*
+!.env.example
