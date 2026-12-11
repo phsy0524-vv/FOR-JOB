@@ -127,11 +127,11 @@ function Header() {
         <div className="flex items-center gap-2">
           {currentUser ? (
             <>
-              <ButtonLink to={dashboard} variant="ghost" size="sm" className="hidden sm:inline-flex">
+              <ButtonLink to={dashboard} variant="ghost" size="sm" className="max-sm:hidden">
                 {currentUser.role === 'company' ? '대시보드' : '마이페이지'}
               </ButtonLink>
               {currentUser.role === 'company' && (
-                <ButtonLink to="/company/jobs/new" size="sm" className="hidden lg:inline-flex">
+                <ButtonLink to="/company/jobs/new" size="sm" className="max-lg:hidden">
                   공고 등록
                 </ButtonLink>
               )}
@@ -142,7 +142,7 @@ function Header() {
               <ButtonLink to="/login" variant="ghost" size="sm">
                 로그인
               </ButtonLink>
-              <ButtonLink to="/signup" size="sm" className="hidden sm:inline-flex">
+              <ButtonLink to="/signup" size="sm" className="max-sm:hidden">
                 회원가입
               </ButtonLink>
             </>

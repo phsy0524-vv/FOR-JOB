@@ -63,7 +63,7 @@ export function LoginPage() {
         ))}
       </div>
 
-      <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+      <ul className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
         {users.map((u) => {
           const sp = db.studentProfiles.find((p) => p.userId === u.id)
           const cp = db.companyProfiles.find((p) => p.userId === u.id)
