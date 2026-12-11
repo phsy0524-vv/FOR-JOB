@@ -1,0 +1,289 @@
+import type {
+  Application,
+  ApplicationStatus,
+  CompanyProfile,
+  Database,
+  JobPost,
+  JobStatus,
+  StudentProfile,
+  User,
+  UserRole,
+} from '../types'
+import { isJobOpen } from '../lib/jobs'
+import { computeMatch } from '../lib/matching'
+import { today } from '../lib/date'
+
+/**
+ * 비즈니스 규칙 계층.
+ * 모든 함수는 (현재 DB, 요청) → 새 DB 를 반환하는 순수 함수이며 UI와 저장 방식에 의존하지 않습니다.
+ * actorId 검사는 시연용 데모 권한 체크일 뿐 실제 보안 기능이 아닙니다.
+ * 백엔드 연동 시 같은 규칙을 서버(RLS/RPC)에서 다시 검증해야 합니다.
+ */
+
+export class DomainError extends Error {}
+
+export function newId(prefix: string): string {
+  return `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`
+}
+
+const nowIso = () => new Date().toISOString()
+
+function requireUser(db: Database, userId: string, role: UserRole): User {
+  const user = db.users.find((u) => u.id === userId)
+  if (!user) throw new DomainError('로그인이 필요합니다.')
+  if (user.role !== role) {
+    throw new DomainError(role === 'student' ? '대학생 계정에서만 이용할 수 있습니다.' : '기업 계정에서만 이용할 수 있습니다.')
+  }
+  return user
+}
+
+function requireOwnJob(db: Database, companyId: string, jobId: string): JobPost {
+  requireUser(db, companyId, 'company')
+  const job = db.jobPosts.find((j) => j.id === jobId)
+  if (!job) throw new DomainError('공고를 찾을 수 없습니다.')
+  if (job.companyId !== companyId) throw new DomainError('본인 기업의 공고만 관리할 수 있습니다.')
+  return job
+}
+
+// ───────────── 회원 ─────────────
+
+export function emptyStudentProfile(userId: string, name: string): StudentProfile {
+  return {
+    userId,
+    name,
+    university: '',
+    majorIds: [],
+    grade: 1,
+    certificationIds: [],
+    skillIds: [],
+    preferredRegionIds: [],
+    availableDays: [],
+    availableFrom: null,
+    availableUntil: null,
+    interestCategoryIds: [],
+    intro: '',
+    updatedAt: nowIso(),
+  }
+}
+
+export function emptyCompanyProfile(userId: string, name: string): CompanyProfile {
+  return {
+    userId,
+    companyName: name,
+    companyType: '민간기업',
+    industryId: 'forest',
+    regionId: '',
+    address: '',
+    managerName: '',
+    intro: '',
+    businessCategoryIds: [],
+    updatedAt: nowIso(),
+  }
+}
+
+export function createDemoUser(db: Database, role: 'student' | 'company', displayName: string): { db: Database; user: User } {
+  const name = displayName.trim()
+  if (name.length < 2) throw new DomainError(role === 'student' ? '이름을 2자 이상 입력해 주세요.' : '기업명을 2자 이상 입력해 주세요.')
+  const id = newId(role === 'student' ? 'stu' : 'com')
+  const user: User = { id, role, displayName: name, email: `${id}@demo.forjob.local`, isSample: false, createdAt: nowIso() }
+  return {
+    user,
+    db: {
+      ...db,
+      users: [...db.users, user],
+      studentProfiles: role === 'student' ? [...db.studentProfiles, emptyStudentProfile(id, name)] : db.studentProfiles,
+      companyProfiles: role === 'company' ? [...db.companyProfiles, emptyCompanyProfile(id, name)] : db.companyProfiles,
+    },
+  }
+}
+
+export function validateStudentProfile(p: StudentProfile): Record<string, string> {
+  const errors: Record<string, string> = {}
+  if (p.name.trim().length < 2) errors.name = '이름을 2자 이상 입력해 주세요.'
+  if (!p.university.trim()) errors.university = '대학교를 입력해 주세요.'
+  if (p.majorIds.length === 0) errors.majorIds = '전공을 1개 이상 선택해 주세요.'
+  if (!(p.grade >= 1 && p.grade <= 5)) errors.grade = '학년을 선택해 주세요.'
+  if (p.availableFrom && p.availableUntil && p.availableFrom > p.availableUntil) {
+    errors.availableUntil = '종료일은 시작일 이후여야 합니다.'
+  }
+  if (p.intro.length > 1000) errors.intro = '자기소개는 1000자 이내로 입력해 주세요.'
+  return errors
+}
+
+export function updateStudentProfile(db: Database, actorId: string, profile: StudentProfile): Database {
+  const user = requireUser(db, actorId, 'student')
+  if (profile.userId !== actorId) throw new DomainError('본인 프로필만 수정할 수 있습니다.')
+  const errors = validateStudentProfile(profile)
+  if (Object.keys(errors).length > 0) throw new DomainError(Object.values(errors)[0])
+  const next = { ...profile, name: profile.name.trim(), university: profile.university.trim(), updatedAt: nowIso() }
+  return {
+    ...db,
+    users: db.users.map((u) => (u.id === user.id ? { ...u, displayName: next.name } : u)),
+    studentProfiles: db.studentProfiles.some((p) => p.userId === actorId)
+      ? db.studentProfiles.map((p) => (p.userId === actorId ? next : p))
+      : [...db.studentProfiles, next],
+  }
+}
+
+export function validateCompanyProfile(p: CompanyProfile): Record<string, string> {
+  const errors: Record<string, string> = {}
+  if (p.companyName.trim().length < 2) errors.companyName = '기업명을 2자 이상 입력해 주세요.'
+  if (!p.regionId) errors.regionId = '소재지(시·도)를 선택해 주세요.'
+  if (!p.managerName.trim()) errors.managerName = '담당자명을 입력해 주세요.'
+  if (p.intro.length > 1000) errors.intro = '기업 소개는 1000자 이내로 입력해 주세요.'
+  return errors
+}
+
+export function updateCompanyProfile(db: Database, actorId: string, profile: CompanyProfile): Database {
+  requireUser(db, actorId, 'company')
+  if (profile.userId !== actorId) throw new DomainError('본인 기업 정보만 수정할 수 있습니다.')
+  const errors = validateCompanyProfile(profile)
+  if (Object.keys(errors).length > 0) throw new DomainError(Object.values(errors)[0])
+  const next = { ...profile, companyName: profile.companyName.trim(), updatedAt: nowIso() }
+  return {
+    ...db,
+    users: db.users.map((u) => (u.id === actorId ? { ...u, displayName: next.companyName } : u)),
+    companyProfiles: db.companyProfiles.some((p) => p.userId === actorId)
+      ? db.companyProfiles.map((p) => (p.userId === actorId ? next : p))
+      : [...db.companyProfiles, next],
+  }
+}
+
+// ───────────── 공고 ─────────────
+
+export type JobPostInput = Omit<JobPost, 'id' | 'companyId' | 'industryId' | 'status' | 'isSample' | 'createdAt' | 'updatedAt'>
+
+export function validateJobPost(input: JobPostInput, mode: 'create' | 'edit' = 'create'): Record<string, string> {
+  const e: Record<string, string> = {}
+  if (input.title.trim().length < 5) e.title = '공고 제목을 5자 이상 입력해 주세요.'
+  if (input.title.length > 60) e.title = '공고 제목은 60자 이내로 입력해 주세요.'
+  if (!input.categoryId) e.categoryId = '직무 분야를 선택해 주세요.'
+  if (!input.position.trim()) e.position = '모집 직무를 입력해 주세요.'
+  if (input.description.trim().length < 10) e.description = '상세 업무를 10자 이상 입력해 주세요.'
+  if (!input.regionId) e.regionId = '근무 지역을 선택해 주세요.'
+  if (!input.startDate) e.startDate = '근무 시작일을 입력해 주세요.'
+  if (!input.endDate) e.endDate = '근무 종료일을 입력해 주세요.'
+  if (input.startDate && input.endDate && input.endDate < input.startDate) e.endDate = '종료일은 시작일 이후여야 합니다.'
+  if (input.workDays.length === 0) e.workDays = '근무 요일을 1개 이상 선택해 주세요.'
+  if (!input.workStartTime || !input.workEndTime || input.workEndTime <= input.workStartTime) {
+    e.workTime = '근무 종료 시간은 시작 시간 이후여야 합니다.'
+  }
+  if (!Number.isFinite(input.payAmount) || input.payAmount <= 0) e.payAmount = '급여 금액을 입력해 주세요.'
+  if (!Number.isInteger(input.headcount) || input.headcount < 1 || input.headcount > 100) {
+    e.headcount = '모집 인원은 1~100명 사이로 입력해 주세요.'
+  }
+  if (!input.deadline) e.deadline = '모집 마감일을 입력해 주세요.'
+  else if (mode === 'create' && input.deadline < today()) e.deadline = '마감일은 오늘 이후여야 합니다.'
+  if (input.deadline && input.endDate && input.deadline > input.endDate) e.deadline = '마감일은 근무 종료일 이전이어야 합니다.'
+  return e
+}
+
+export function createJobPost(db: Database, companyId: string, input: JobPostInput): { db: Database; job: JobPost } {
+  requireUser(db, companyId, 'company')
+  const errors = validateJobPost(input, 'create')
+  if (Object.keys(errors).length > 0) throw new DomainError(Object.values(errors)[0])
+  const company = db.companyProfiles.find((c) => c.userId === companyId)
+  const now = nowIso()
+  const job: JobPost = {
+    ...input,
+    title: input.title.trim(),
+    id: newId('job'),
+    companyId,
+    industryId: company?.industryId ?? 'forest',
+    status: 'open',
+    isSample: false,
+    createdAt: now,
+    updatedAt: now,
+  }
+  return { db: { ...db, jobPosts: [job, ...db.jobPosts] }, job }
+}
+
+export function updateJobPost(db: Database, companyId: string, jobId: string, input: JobPostInput): Database {
+  const job = requireOwnJob(db, companyId, jobId)
+  const errors = validateJobPost(input, 'edit')
+  if (Object.keys(errors).length > 0) throw new DomainError(Object.values(errors)[0])
+  const next: JobPost = { ...job, ...input, title: input.title.trim(), updatedAt: nowIso() }
+  return { ...db, jobPosts: db.jobPosts.map((j) => (j.id === jobId ? next : j)) }
+}
+
+export function setJobStatus(db: Database, companyId: string, jobId: string, status: JobStatus): Database {
+  const job = requireOwnJob(db, companyId, jobId)
+  if (status === 'open' && job.deadline < today()) {
+    throw new DomainError('마감일이 지난 공고입니다. 공고 수정에서 마감일을 변경한 뒤 다시 모집해 주세요.')
+  }
+  return {
+    ...db,
+    jobPosts: db.jobPosts.map((j) => (j.id === jobId ? { ...j, status, updatedAt: nowIso() } : j)),
+  }
+}
+
+// ───────────── 지원 ─────────────
+
+export function applyToJob(
+  db: Database,
+  studentId: string,
+  jobId: string,
+  message: string,
+): { db: Database; application: Application } {
+  requireUser(db, studentId, 'student')
+  const profile = db.studentProfiles.find((p) => p.userId === studentId)
+  if (!profile || Object.keys(validateStudentProfile(profile)).length > 0) {
+    throw new DomainError('지원 전에 프로필(이름·대학교·전공)을 먼저 등록해 주세요.')
+  }
+  const job = db.jobPosts.find((j) => j.id === jobId)
+  if (!job) throw new DomainError('공고를 찾을 수 없습니다.')
+  if (!isJobOpen(job)) throw new DomainError('모집이 마감된 공고입니다.')
+  if (db.applications.some((a) => a.jobId === jobId && a.studentId === studentId)) {
+    throw new DomainError('이미 지원한 공고입니다.')
+  }
+  if (message.length > 500) throw new DomainError('지원 메시지는 500자 이내로 입력해 주세요.')
+  const now = nowIso()
+  const application: Application = {
+    id: newId('app'),
+    jobId,
+    studentId,
+    status: 'applied',
+    message: message.trim(),
+    matchScoreAtApply: computeMatch(profile, job, db).score,
+    createdAt: now,
+    updatedAt: now,
+  }
+  return { db: { ...db, applications: [application, ...db.applications] }, application }
+}
+
+/** 지원 완료 상태일 때만 학생이 지원을 취소할 수 있습니다. */
+export function cancelApplication(db: Database, studentId: string, applicationId: string): Database {
+  requireUser(db, studentId, 'student')
+  const app = db.applications.find((a) => a.id === applicationId)
+  if (!app || app.studentId !== studentId) throw new DomainError('지원 내역을 찾을 수 없습니다.')
+  if (app.status !== 'applied') throw new DomainError('기업이 검토를 시작한 지원은 취소할 수 없습니다.')
+  return { ...db, applications: db.applications.filter((a) => a.id !== applicationId) }
+}
+
+export function updateApplicationStatus(
+  db: Database,
+  companyId: string,
+  applicationId: string,
+  status: ApplicationStatus,
+): Database {
+  const app = db.applications.find((a) => a.id === applicationId)
+  if (!app) throw new DomainError('지원 내역을 찾을 수 없습니다.')
+  requireOwnJob(db, companyId, app.jobId)
+  return {
+    ...db,
+    applications: db.applications.map((a) => (a.id === applicationId ? { ...a, status, updatedAt: nowIso() } : a)),
+  }
+}
+
+// ───────────── 관심 공고 ─────────────
+
+export function toggleBookmark(db: Database, studentId: string, jobId: string): { db: Database; saved: boolean } {
+  requireUser(db, studentId, 'student')
+  if (!db.jobPosts.some((j) => j.id === jobId)) throw new DomainError('공고를 찾을 수 없습니다.')
+  const existing = db.bookmarks.find((b) => b.studentId === studentId && b.jobId === jobId)
+  if (existing) return { db: { ...db, bookmarks: db.bookmarks.filter((b) => b.id !== existing.id) }, saved: false }
+  return {
+    db: { ...db, bookmarks: [{ id: newId('bm'), studentId, jobId, createdAt: nowIso() }, ...db.bookmarks] },
+    saved: true,
+  }
+}

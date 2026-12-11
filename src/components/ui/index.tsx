@@ -1,0 +1,395 @@
+import { useEffect, useId, useMemo, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { Link, type LinkProps } from 'react-router-dom'
+import { Check, ChevronDown, Search, X } from 'lucide-react'
+
+export function cn(...classes: (string | false | null | undefined)[]) {
+  return classes.filter(Boolean).join(' ')
+}
+
+// ───────────── Button ─────────────
+
+type Variant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger'
+type Size = 'sm' | 'md' | 'lg'
+
+const variantClass: Record<Variant, string> = {
+  primary: 'bg-brand-700 text-white hover:bg-brand-800 disabled:bg-slate-300',
+  secondary: 'bg-brand-50 text-brand-800 hover:bg-brand-100 disabled:text-slate-400',
+  outline: 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:text-slate-400',
+  ghost: 'text-slate-600 hover:bg-slate-100 disabled:text-slate-400',
+  danger: 'border border-red-200 bg-white text-red-600 hover:bg-red-50 disabled:text-slate-400',
+}
+const sizeClass: Record<Size, string> = {
+  sm: 'h-8 px-3 text-sm gap-1.5',
+  md: 'h-10 px-4 text-sm gap-2',
+  lg: 'h-12 px-6 text-base gap-2',
+}
+
+export function buttonClass(variant: Variant = 'primary', size: Size = 'md', extra?: string) {
+  return cn(
+    'inline-flex shrink-0 items-center justify-center rounded-lg font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed',
+    variantClass[variant],
+    sizeClass[size],
+    extra,
+  )
+}
+
+interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: Variant
+  size?: Size
+}
+
+export function Button({ variant = 'primary', size = 'md', className, type = 'button', ...rest }: ButtonProps) {
+  return <button type={type} className={buttonClass(variant, size, className)} {...rest} />
+}
+
+export function ButtonLink({
+  variant = 'primary',
+  size = 'md',
+  className,
+  ...rest
+}: LinkProps & { variant?: Variant; size?: Size }) {
+  return <Link className={buttonClass(variant, size, className)} {...rest} />
+}
+
+// ───────────── Badge / Tag ─────────────
+
+type Tone = 'brand' | 'slate' | 'amber' | 'red' | 'blue' | 'violet'
+const toneClass: Record<Tone, string> = {
+  brand: 'bg-brand-50 text-brand-800 ring-brand-200',
+  slate: 'bg-slate-100 text-slate-700 ring-slate-200',
+  amber: 'bg-amber-50 text-amber-800 ring-amber-200',
+  red: 'bg-red-50 text-red-700 ring-red-200',
+  blue: 'bg-sky-50 text-sky-800 ring-sky-200',
+  violet: 'bg-violet-50 text-violet-800 ring-violet-200',
+}
+
+export function Badge({ tone = 'slate', children, className }: { tone?: Tone; children: ReactNode; className?: string }) {
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-inset',
+        toneClass[tone],
+        className,
+      )}
+    >
+      {children}
+    </span>
+  )
+}
+
+export function Tag({ children, highlight }: { children: ReactNode; highlight?: boolean }) {
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs whitespace-nowrap',
+        highlight ? 'bg-brand-100 font-medium text-brand-800' : 'bg-slate-100 text-slate-600',
+      )}
+    >
+      {highlight && <Check className="size-3" aria-hidden />}
+      {children}
+    </span>
+  )
+}
+
+export function SampleBadge() {
+  return (
+    <Badge tone="amber" className="font-normal">
+      가상 데이터
+    </Badge>
+  )
+}
+
+// ───────────── Form ─────────────
+
+export function Field({
+  label,
+  required,
+  error,
+  hint,
+  children,
+  htmlFor,
+}: {
+  label: string
+  required?: boolean
+  error?: string
+  hint?: string
+  children: ReactNode
+  htmlFor?: string
+}) {
+  return (
+    <div>
+      <label className="label" htmlFor={htmlFor}>
+        {label}
+        {required && <span className="ml-0.5 text-red-500">*</span>}
+      </label>
+      {children}
+      {error ? (
+        <p className="mt-1 text-xs text-red-600" role="alert">
+          {error}
+        </p>
+      ) : hint ? (
+        <p className="mt-1 text-xs text-slate-500">{hint}</p>
+      ) : null}
+    </div>
+  )
+}
+
+export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2.5 text-sm hover:bg-slate-50">
+      <span className="text-slate-700">{label}</span>
+      <input type="checkbox" className="peer sr-only" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span
+        aria-hidden
+        className="relative h-5 w-9 shrink-0 rounded-full bg-slate-300 transition-colors peer-checked:bg-brand-600 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-600/40 after:absolute after:top-0.5 after:left-0.5 after:size-4 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-4"
+      />
+    </label>
+  )
+}
+
+/** 칩 형태의 다중 선택 (짧은 목록용) */
+export function ChipGroup<T extends string>({
+  options,
+  value,
+  onChange,
+  single,
+}: {
+  options: { id: T; label: string }[]
+  value: T[]
+  onChange: (v: T[]) => void
+  single?: boolean
+}) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {options.map((o) => {
+        const active = value.includes(o.id)
+        return (
+          <button
+            key={o.id}
+            type="button"
+            aria-pressed={active}
+            onClick={() => onChange(single ? (active ? [] : [o.id]) : active ? value.filter((v) => v !== o.id) : [...value, o.id])}
+            className={cn(
+              'rounded-full border px-3 py-1.5 text-sm transition-colors',
+              active
+                ? 'border-brand-600 bg-brand-50 font-medium text-brand-800'
+                : 'border-slate-300 bg-white text-slate-600 hover:border-slate-400',
+            )}
+          >
+            {o.label}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/** 검색 가능한 다중 선택 (긴 목록용: 전공·기술·자격증) */
+export function MultiSelect({
+  options,
+  value,
+  onChange,
+  placeholder = '선택하세요',
+  max,
+  invalid,
+  id,
+}: {
+  options: { id: string; label: string; group?: string }[]
+  value: string[]
+  onChange: (v: string[]) => void
+  placeholder?: string
+  max?: number
+  invalid?: boolean
+  id?: string
+}) {
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const ref = useRef<HTMLDivElement>(null)
+  const listId = useId()
+
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    return q ? options.filter((o) => `${o.label} ${o.group ?? ''}`.toLowerCase().includes(q)) : options
+  }, [options, query])
+
+  const toggle = (optId: string) => {
+    if (value.includes(optId)) onChange(value.filter((v) => v !== optId))
+    else if (!max || value.length < max) onChange([...value, optId])
+  }
+  const labelOf = (optId: string) => options.find((o) => o.id === optId)?.label ?? optId
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        id={id}
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={listId}
+        onClick={() => setOpen((o) => !o)}
+        className={cn('input flex min-h-10 items-center justify-between gap-2 text-left', invalid && 'input-error')}
+      >
+        <span className={cn('truncate', value.length === 0 && 'text-slate-400')}>
+          {value.length === 0 ? placeholder : `${value.length}개 선택됨`}
+        </span>
+        <ChevronDown className="size-4 shrink-0 text-slate-400" aria-hidden />
+      </button>
+      {value.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {value.map((v) => (
+            <span key={v} className="inline-flex items-center gap-1 rounded-full bg-brand-50 py-0.5 pr-1 pl-2.5 text-xs text-brand-800">
+              {labelOf(v)}
+              <button
+                type="button"
+                onClick={() => toggle(v)}
+                className="rounded-full p-0.5 hover:bg-brand-100"
+                aria-label={`${labelOf(v)} 선택 해제`}
+              >
+                <X className="size-3" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+      {open && (
+        <div className="absolute z-30 mt-1 w-full overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg">
+          <div className="flex items-center gap-2 border-b border-slate-100 px-3 py-2">
+            <Search className="size-4 text-slate-400" aria-hidden />
+            <input
+              autoFocus
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="검색"
+              className="w-full text-sm outline-none"
+            />
+          </div>
+          <ul id={listId} role="listbox" aria-multiselectable className="max-h-60 overflow-y-auto py-1">
+            {filtered.length === 0 && <li className="px-3 py-2 text-sm text-slate-400">검색 결과가 없습니다.</li>}
+            {filtered.map((o) => {
+              const active = value.includes(o.id)
+              const disabled = !active && !!max && value.length >= max
+              return (
+                <li key={o.id}>
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={active}
+                    disabled={disabled}
+                    onClick={() => toggle(o.id)}
+                    className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-slate-50 disabled:opacity-40"
+                  >
+                    <span>
+                      {o.label}
+                      {o.group && <span className="ml-1.5 text-xs text-slate-400">{o.group}</span>}
+                    </span>
+                    {active && <Check className="size-4 text-brand-700" aria-hidden />}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ───────────── Feedback ─────────────
+
+export function EmptyState({
+  icon,
+  title,
+  description,
+  action,
+}: {
+  icon?: ReactNode
+  title: string
+  description?: string
+  action?: ReactNode
+}) {
+  return (
+    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 px-6 py-12 text-center">
+      {icon && <div className="mb-3 text-slate-400">{icon}</div>}
+      <p className="font-semibold text-slate-700">{title}</p>
+      {description && <p className="mt-1 text-sm text-slate-500">{description}</p>}
+      {action && <div className="mt-4">{action}</div>}
+    </div>
+  )
+}
+
+export function Modal({
+  open,
+  onClose,
+  title,
+  children,
+  footer,
+}: {
+  open: boolean
+  onClose: () => void
+  title: string
+  children: ReactNode
+  footer?: ReactNode
+}) {
+  const titleId = useId()
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    document.addEventListener('keydown', onKey)
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.body.style.overflow = prev
+    }
+  }, [open, onClose])
+  if (!open) return null
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 sm:items-center sm:p-4" onMouseDown={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="max-h-[90vh] w-full overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:max-w-lg sm:rounded-2xl sm:p-6"
+        onMouseDown={(e) => e.stopPropagation()}
+      >
+        <div className="mb-4 flex items-start justify-between gap-4">
+          <h2 id={titleId} className="text-lg font-bold text-slate-900">
+            {title}
+          </h2>
+          <button onClick={onClose} className="rounded-md p-1 text-slate-400 hover:bg-slate-100" aria-label="닫기">
+            <X className="size-5" />
+          </button>
+        </div>
+        {children}
+        {footer && <div className="mt-6 flex justify-end gap-2">{footer}</div>}
+      </div>
+    </div>
+  )
+}
+
+export function StatCard({ label, value, icon, hint }: { label: string; value: ReactNode; icon: ReactNode; hint?: string }) {
+  return (
+    <div className="card p-4 sm:p-5">
+      <div className="flex items-center justify-between">
+        <p className="text-sm text-slate-500">{label}</p>
+        <span className="text-brand-700">{icon}</span>
+      </div>
+      <p className="mt-2 text-2xl font-bold text-slate-900 sm:text-3xl">{value}</p>
+      {hint && <p className="mt-1 text-xs text-slate-400">{hint}</p>}
+    </div>
+  )
+}

@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+/*
+ * 디자인 토큰: 브랜드 색은 brand-* 하나로만 참조합니다.
+ * 다른 산업/브랜드로 바꿀 때 아래 값만 교체하면 전체 UI가 따라갑니다.
+ */
+@theme {
+  --font-sans: "Pretendard", "Pretendard Variable", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo",
+    "Malgun Gothic", "맑은 고딕", system-ui, sans-serif;
+
+  --color-brand-50: #effaf3;
+  --color-brand-100: #d8f3e1;
+  --color-brand-200: #b4e5c6;
+  --color-brand-300: #82d0a3;
+  --color-brand-400: #4fb37c;
+  --color-brand-500: #2d9660;
+  --color-brand-600: #1f7a4c;
+  --color-brand-700: #1a623f;
+  --color-brand-800: #174e34;
+  --color-brand-900: #14402c;
+  --color-brand-950: #0a2418;
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-white text-slate-800 antialiased;
+    word-break: keep-all;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand-600;
+  }
+}
+
+@layer components {
+  .container-page {
+    @apply mx-auto w-full max-w-6xl px-4 sm:px-6;
+  }
+  .card {
+    @apply rounded-xl border border-slate-200 bg-white;
+  }
+  .label {
+    @apply mb-1.5 block text-sm font-medium text-slate-700;
+  }
+  .input {
+    @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 focus:outline-none disabled:bg-slate-50;
+  }
+  .input-error {
+    @apply border-red-400 focus:border-red-500 focus:ring-red-500/20;
+  }
+  .section-title {
+    @apply text-lg font-bold text-slate-900 sm:text-xl;
+  }
+}
