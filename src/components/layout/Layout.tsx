@@ -2,23 +2,16 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { Building2, CheckCircle2, ChevronDown, Info, LogOut, Menu, RefreshCw, UserRound, X, XCircle } from 'lucide-react'
 import { BRAND } from '../../config/brand'
+import logoUrl from '../../assets/logo.svg'
 import { useApp } from '../../store/AppContext'
 import type { UserRole } from '../../types'
 import { Button, ButtonLink, cn } from '../ui'
 
 export function Logo({ className }: { className?: string }) {
   return (
-    <Link to="/" className={cn('flex items-center gap-2', className)} aria-label={`${BRAND.name} 홈`}>
-      <span className="grid size-8 place-items-center rounded-lg bg-brand-800">
-        <svg viewBox="0 0 32 32" className="size-5" aria-hidden>
-          <path d="M9 22 16 9l7 13H9Z" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinejoin="round" />
-          <circle cx="16" cy="18.5" r="2.2" fill="#86efac" />
-        </svg>
-      </span>
-      <span className="leading-tight">
-        <span className="block text-lg font-extrabold tracking-tight text-slate-900">{BRAND.name}</span>
-        <span className="hidden text-[10px] font-medium text-slate-500 sm:block">{BRAND.subName}</span>
-      </span>
+    <Link to="/" className={cn('flex w-fit flex-col justify-center gap-0.5', className)} aria-label={`${BRAND.name} 홈`}>
+      <img src={logoUrl} alt={BRAND.name} width={162} height={32} className="h-7 w-auto sm:h-8" />
+      <span className="hidden pl-px text-[10px] leading-none font-medium text-slate-500 sm:block">{BRAND.subName}</span>
     </Link>
   )
 }
