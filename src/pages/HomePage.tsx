@@ -101,7 +101,7 @@ export function HomePage() {
   return (
     <>
       {/* 메인 배너 + 통합 검색 */}
-      <section className="bg-contour bg-brand-800">
+      <section className="bg-hero-mountains">
         <div className="container-page py-12 sm:py-16">
           <Badge tone="brand" className="mb-4 !bg-white/10 !text-brand-100 !ring-white/20">
             <Sparkles className="size-3" /> 산림 분야 베타 서비스
@@ -280,7 +280,7 @@ export function HomePage() {
 
       {/* 기업 안내 */}
       <Section>
-        <div className="bg-contour overflow-hidden rounded-2xl bg-brand-700 px-6 py-10 text-white sm:px-10">
+        <div className="bg-cta-mountains overflow-hidden rounded-2xl px-6 py-10 text-white sm:px-10">
           <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
             <div>
               <p className="text-sm font-medium text-brand-200">기업 담당자이신가요?</p>

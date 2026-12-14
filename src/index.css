@@ -91,13 +91,31 @@
   .section-title {
     @apply text-lg font-bold tracking-tight text-slate-900 sm:text-xl;
   }
-  /*
-   * 등고선 패턴: 산림 측량·GIS 지형도를 모티프로 직접 그린 SVG (외부 이미지·에셋 아님).
-   * 메인 배너 배경에만 옅게 사용합니다.
-   */
-  .bg-contour {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='560' height='360' viewBox='0 0 560 360'%3E%3Cg fill='none' stroke='%2395b8a2' stroke-opacity='0.3' stroke-width='1'%3E%3Cpath d='M-20 300c60-40 120-50 190-30s130 30 200-10 130-60 210-40'/%3E%3Cpath d='M-20 260c70-45 130-55 200-35s120 25 185-15 140-65 215-45'/%3E%3Cpath d='M-20 220c75-50 140-60 205-40s115 20 175-20 145-70 220-50'/%3E%3Cpath d='M-20 180c80-55 150-65 210-45s110 15 165-25 150-75 225-55'/%3E%3Cpath d='M300 120c30-35 80-45 115-25s30 60-10 75-90 5-105-50z'/%3E%3Cpath d='M325 118c18-20 50-26 72-14s18 37-6 46-56 3-66-32z'/%3E%3Cpath d='M70 110c25-30 70-35 95-15s15 50-20 58-80-8-75-43z'/%3E%3Cpath d='M95 108c12-14 35-17 48-7s7 25-10 29-40-4-38-22z'/%3E%3C/g%3E%3C/svg%3E");
-    background-repeat: repeat;
-    background-size: 560px 360px;
+  /* 직접 그린 산 풍경 SVG(src/assets) + 글씨 가독성을 위한 짙은 초록 오버레이 */
+  .bg-hero-mountains {
+    background:
+      linear-gradient(90deg, rgb(11 31 22 / 0.86) 0%, rgb(11 31 22 / 0.62) 45%, rgb(11 31 22 / 0.12) 100%),
+      url('./assets/hero-mountains.svg') center bottom / cover no-repeat,
+      var(--color-brand-800);
+  }
+  .bg-cta-mountains {
+    background:
+      linear-gradient(90deg, rgb(11 31 22 / 0.82) 0%, rgb(11 31 22 / 0.5) 50%, rgb(11 31 22 / 0.28) 100%),
+      url('./assets/cta-mountains.svg') center 28% / cover no-repeat,
+      var(--color-brand-700);
+  }
+  @media (max-width: 767px) {
+    .bg-hero-mountains {
+      background:
+        linear-gradient(180deg, rgb(11 31 22 / 0.82) 0%, rgb(11 31 22 / 0.7) 60%, rgb(11 31 22 / 0.45) 100%),
+        url('./assets/hero-mountains.svg') 70% bottom / cover no-repeat,
+        var(--color-brand-800);
+    }
+    .bg-cta-mountains {
+      background:
+        linear-gradient(180deg, rgb(11 31 22 / 0.8) 0%, rgb(11 31 22 / 0.62) 55%, rgb(11 31 22 / 0.4) 100%),
+        url('./assets/cta-mountains.svg') 68% bottom / cover no-repeat,
+        var(--color-brand-700);
+    }
   }
 }

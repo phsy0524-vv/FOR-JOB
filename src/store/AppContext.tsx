@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { CompanyProfile, Database, JobPost, StudentProfile, User } from '../types'
 import {
   SCHEMA_VERSION,
@@ -10,7 +10,7 @@ import {
   saveSessionUserId,
 } from '../services/storage'
 import { friendlyAuthError, isSupabaseMode, loadRemoteDatabase, persistRemoteChanges, supabase } from '../services/supabase'
-import { DomainError } from '../services/operations'
+import { DomainError, deleteAccount as deleteAccountLocal } from '../services/operations'
 import { certifications, industries, jobCategories, majors, regions, skills } from '../data/masterData'
 import { computeMatch, type MatchResult } from '../lib/matching'
 
@@ -58,6 +58,11 @@ interface AppState {
   sendPasswordReset: (email: string) => Promise<string | null>
   /** 재설정 링크로 들어온 상태에서 새 비밀번호 저장 */
   updatePassword: (password: string) => Promise<string | null>
+  /**
+   * 회원 탈퇴: 계정과 관련 데이터를 지우고 로그아웃합니다. 실패 시 오류 메시지.
+   * onDeleted는 삭제가 끝난 뒤, 로그아웃 상태가 반영되기 전에 호출됩니다(로그인 화면으로 튕기지 않게 먼저 이동).
+   */
+  deleteAccount: (onDeleted?: () => void) => Promise<string | null>
   /**
    * 비즈니스 연산 실행. 화면에는 즉시 반영하고(낙관적 업데이트) 저장소에 기록합니다.
    * 실패 시 오류 토스트 후 null. Supabase 저장이 서버에서 거부되면 최신 데이터로 되돌립니다.
@@ -264,6 +269,41 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return error ? friendlyAuthError(error.message) : null
   }, [])
 
+  const deleteAccount = useCallback(async (onDeleted?: () => void) => {
+    if (!userId) return '로그인 후 이용해 주세요.'
+    if (supabase) {
+      const { error } = await supabase.rpc('delete_my_account')
+      if (error) {
+        console.error(error)
+        return error.code === 'PGRST202'
+          ? '탈퇴 기능이 아직 서버에 준비되지 않았습니다. 관리자에게 문의해 주세요.'
+          : '탈퇴 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.'
+      }
+      // 라우터 이동(트랜지션)과 같은 렌더에 로그아웃 상태를 반영해 로그인 화면으로 튕기지 않게 합니다.
+      startTransition(() => {
+        onDeleted?.()
+        setUserId(null)
+      })
+      // 서버의 계정은 이미 지워졌으므로 이 브라우저의 세션만 정리합니다.
+      await supabase.auth.signOut({ scope: 'local' })
+      return null
+    }
+    let next: Database
+    try {
+      next = deleteAccountLocal(dbRef.current, userId)
+    } catch (err) {
+      return err instanceof DomainError ? err.message : '탈퇴 처리 중 오류가 발생했습니다.'
+    }
+    saveDatabase(next)
+    saveSessionUserId(null)
+    startTransition(() => {
+      onDeleted?.()
+      setDatabase(next)
+      setUserId(null)
+    })
+    return null
+  }, [userId, setDatabase])
+
   const resetDemo = useCallback(() => {
     if (isSupabaseMode) return
     setDatabase(resetDatabase())
@@ -313,6 +353,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     resendConfirmation,
     sendPasswordReset,
     updatePassword,
+    deleteAccount,
     mutate,
     resetDemo,
     reload,

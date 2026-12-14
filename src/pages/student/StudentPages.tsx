@@ -9,6 +9,7 @@ import { deadlineLabel, formatPay, isJobOpen } from '../../lib/jobs'
 import type { ApplicationStatus, StudentProfile, Weekday } from '../../types'
 import { JobGrid } from '../../components/jobs/JobCard'
 import { MatchBadge, MatchDisclaimer } from '../../components/jobs/Match'
+import { DeleteAccountSection } from '../../components/account/DeleteAccountSection'
 import { Badge, Button, ButtonLink, ChipGroup, EmptyState, Field, MultiSelect, SampleBadge, StatCard, Tag, cn } from '../../components/ui'
 
 type Tab = 'recommend' | 'bookmarks' | 'applications'
@@ -436,6 +437,7 @@ export function StudentProfilePage() {
           </Button>
         </div>
       </form>
+      <DeleteAccountSection />
     </div>
   )
 }

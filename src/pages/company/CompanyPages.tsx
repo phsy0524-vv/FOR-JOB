@@ -20,6 +20,7 @@ import { formatDate, formatDateTime, formatWeekdays } from '../../lib/date'
 import { formatBusinessNumber } from '../../lib/validation'
 import { COMPANY_TYPES, type ApplicationStatus, type CompanyProfile, type CompanyVerification, type JobPost } from '../../types'
 import { MatchBadge, MatchDetail } from '../../components/jobs/Match'
+import { DeleteAccountSection } from '../../components/account/DeleteAccountSection'
 import { Badge, Button, ButtonLink, ChipGroup, EmptyState, Field, Modal, SampleBadge, StatCard, Tag, cn } from '../../components/ui'
 
 // ───────────── 대시보드 ─────────────
@@ -521,6 +522,7 @@ export function CompanyProfilePage() {
           </Button>
         </div>
       </form>
+      <DeleteAccountSection />
     </div>
   )
 }

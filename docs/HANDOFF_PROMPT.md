@@ -43,6 +43,9 @@ React 19 + TypeScript + Vite 8 + Tailwind CSS v4(@tailwindcss/vite) + React Rout
 - src/pages: 홈, 공고 목록/상세, 맞춤 공고, 기업 서비스, 데모 계정 전환(AuthPages), 이메일 로그인(EmailAuthPages),
   학생 마이페이지·프로필, 기업 대시보드·공고 등록/수정·지원자 관리·기업 정보
 - supabase/migrations/0001_init.sql: 스키마, 제약조건, 가입 트리거(handle_new_user), RLS 정책, 헬퍼 함수
+- supabase/migrations/0005_delete_account.sql: 회원 탈퇴 RPC delete_my_account() (auth.uid() 본인만, public.users 삭제 → 외래키 cascade, auth.users 삭제)
+- src/components/account/DeleteAccountSection.tsx: 학생 프로필·기업 정보 화면 하단의 회원 탈퇴("탈퇴" 입력 확인)
+- src/assets/hero-mountains.svg, cta-mountains.svg: 홈 배너·기업 안내 상자의 산 배경(직접 생성한 SVG, 외부 이미지 아님). index.css의 .bg-hero-mountains/.bg-cta-mountains
 - supabase/seed.sql: 자동 생성 파일(직접 수정 금지)
 - src/test: matching.test.ts, scenario.test.ts(최종 시나리오·권한), sync.test.ts
 
@@ -64,11 +67,14 @@ React 19 + TypeScript + Vite 8 + Tailwind CSS v4(@tailwindcss/vite) + React Rout
 - 모바일 390px/360px에서 주요 10개 페이지 가로 넘침 없음
 - PGlite(내장 PostgreSQL)에 Supabase 인증 환경을 흉내 내 0001_init.sql + seed.sql + RLS 33개 항목 검증 통과
 - 0002_signup_verification.sql(동의 기록·사업자번호·users 본인만 조회) 22개 항목 검증 통과
+- 0005_delete_account.sql 13개 항목 검증 통과(anon 실행 불가, 본인만 삭제, 기업 탈퇴 시 공고·지원 연쇄 삭제, 재가입 가능)
+- 사업자등록번호는 형식·검증번호(체크섬)만 확인(status 'format_ok'). 국세청 진위확인 API는 아직 연동하지 않음
 - 아직 실제 Supabase 프로젝트에서는 검증하지 않음
 
 ## 6. 과거에 겪은 함정
 - 최신 Chrome에서 window.scrollTo가 Promise를 반환해 useEffect(() => window.scrollTo(...))가 흰 화면을 냈다. effect는 항상 중괄호로 감싼다.
 - Tailwind v4에서 버튼 기본 클래스의 inline-flex가 hidden을 덮어쓴다. 반응형 숨김은 max-sm:hidden / max-lg:hidden 처럼 변형 클래스로 쓴다.
+- React Router 7의 navigate는 트랜지션으로 처리돼, 로그아웃 상태를 먼저 반영하면 RequireRole이 /login으로 보낸다. 탈퇴처럼 "이동 + 로그아웃"은 같은 startTransition 안에서 처리한다.
 - supabase.auth.onAuthStateChange 콜백 안에서 Supabase를 바로 호출하면 교착될 수 있어 setTimeout으로 미룬다.
 
 ## 7. 다음 할 일 (우선순위 순)
@@ -78,7 +84,7 @@ React 19 + TypeScript + Vite 8 + Tailwind CSS v4(@tailwindcss/vite) + React Rout
 2. 로컬 .env.local에 VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY 입력 후 실제 메일로 가입(기업·학생 각 1개) → 인증 메일 → 공고 등록 → 지원 → 선발,
    비밀번호 재설정까지 브라우저로 검증한다. 문제는 고치고 테스트를 추가한다.
 3. Vercel Settings > Environment Variables에 같은 두 값을 넣고 Redeploy → 배포 주소에서 재검증.
-4. 이후 후보: 회원 탈퇴, 사업자등록번호 국세청 진위 확인(공공데이터포털 API, 서버 함수에서 호출), 지원 시점 매칭 점수를 서버 함수로 이동, 서버 검색·페이지네이션,
+4. 이후 후보: 사업자등록번호 국세청 진위 확인(공공데이터포털 API, 서버 함수에서 호출), 지원 시점 매칭 점수를 서버 함수로 이동, 서버 검색·페이지네이션,
    관리자 페이지(기업 인증·공고 검수), 이용약관/개인정보 초안의 전문가 검토, 도메인 구매 후 Resend/Brevo로 메일 전환, 매칭 결과 백테스팅(실제 선발 데이터 확보 후).
 5. 실서비스 전 확인 필요(법률): 직업안정법상 직업정보제공사업 신고 또는 직업소개사업 등록 해당 여부, 개인정보보호법 대응.
 

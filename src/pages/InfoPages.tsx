@@ -9,7 +9,7 @@ import { MatchDisclaimer } from '../components/jobs/Match'
 import { ButtonLink, EmptyState, Tag } from '../components/ui'
 
 export function RecommendPage() {
-  const { db, currentUser, studentProfile, matchFor } = useApp()
+  const { db, mode, currentUser, studentProfile, matchFor } = useApp()
 
   const ranked = useMemo(() => {
     if (!studentProfile) return []
@@ -27,9 +27,20 @@ export function RecommendPage() {
         <p className="mt-2 text-slate-600">대학생 프로필과 공고 조건을 비교해 0~100점의 매칭률과 추천 이유를 보여 드립니다.</p>
         <MatchCriteria />
         <div className="mt-8">
-          <ButtonLink to="/login" state={{ from: '/recommend', role: 'student' }} size="lg">
-            대학생 데모 계정으로 체험하기
-          </ButtonLink>
+          {mode === 'supabase' ? (
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <ButtonLink to="/signup/student" size="lg">
+                대학생 회원 가입
+              </ButtonLink>
+              <ButtonLink to="/login" state={{ from: '/recommend', role: 'student' }} variant="outline" size="lg">
+                로그인
+              </ButtonLink>
+            </div>
+          ) : (
+            <ButtonLink to="/login" state={{ from: '/recommend', role: 'student' }} size="lg">
+              대학생 데모 계정으로 체험하기
+            </ButtonLink>
+          )}
         </div>
       </div>
     )
@@ -114,7 +125,7 @@ function MatchCriteria() {
 }
 
 export function BusinessPage() {
-  const { currentUser, db } = useApp()
+  const { mode, currentUser, db } = useApp()
   const isCompany = currentUser?.role === 'company'
   const features = [
     { icon: <FilePlus2 className="size-5" />, title: '전공·역량 기반 공고 등록', desc: '관련 전공, 필수·우대 기술, 우대 자격증, 안전교육·보호구 제공 여부까지 구조화해 등록합니다.' },
@@ -140,11 +151,25 @@ export function BusinessPage() {
             <ButtonLink to={isCompany ? '/company/jobs/new' : '/login'} state={isCompany ? undefined : { role: 'company', from: '/company/jobs/new' }} size="lg">
               <FilePlus2 className="size-5" /> 채용 공고 등록하기
             </ButtonLink>
-            <ButtonLink to={isCompany ? '/company' : '/signup'} variant="outline" size="lg">
-              {isCompany ? '기업 대시보드' : '기업 회원 데모 가입'}
-            </ButtonLink>
+            {isCompany ? (
+              <ButtonLink to="/company" variant="outline" size="lg">
+                기업 대시보드
+              </ButtonLink>
+            ) : mode === 'supabase' ? (
+              <ButtonLink to="/signup/company" variant="outline" size="lg">
+                기업 회원 가입
+              </ButtonLink>
+            ) : (
+              <ButtonLink to="/signup" variant="outline" size="lg">
+                기업 회원 데모 가입
+              </ButtonLink>
+            )}
           </div>
-          <p className="mt-4 text-xs text-slate-400">현재 참여 중인 가상 기업 {db.companyProfiles.length}곳 · 시연용 데이터</p>
+          {(mode === 'local' || db.companyProfiles.length > 0) && (
+            <p className="mt-4 text-xs text-slate-400">
+              {mode === 'supabase' ? `현재 참여 기업 ${db.companyProfiles.length}곳` : `현재 참여 중인 가상 기업 ${db.companyProfiles.length}곳 · 시연용 데이터`}
+            </p>
+          )}
         </div>
       </section>
       <section className="container-page py-14">

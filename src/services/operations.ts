@@ -280,6 +280,27 @@ export function cancelApplication(db: Database, studentId: string, applicationId
   return { ...db, applications: db.applications.filter((a) => a.id !== applicationId) }
 }
 
+/**
+ * 회원 탈퇴(데모 모드). 사용자와 프로필, 본인이 남긴 지원·찜을 지웁니다.
+ * 기업이면 등록한 공고와 그 공고에 달린 지원·찜도 함께 지웁니다.
+ * Supabase 모드에서는 같은 규칙을 delete_my_account() RPC(외래키 on delete cascade)가 처리합니다.
+ */
+export function deleteAccount(db: Database, userId: string): Database {
+  const user = db.users.find((u) => u.id === userId)
+  if (!user) throw new DomainError('계정을 찾을 수 없습니다.')
+  const removedJobIds = new Set(db.jobPosts.filter((j) => j.companyId === userId).map((j) => j.id))
+  return {
+    ...db,
+    users: db.users.filter((u) => u.id !== userId),
+    studentProfiles: db.studentProfiles.filter((p) => p.userId !== userId),
+    companyProfiles: db.companyProfiles.filter((p) => p.userId !== userId),
+    ...(db.companyVerifications ? { companyVerifications: db.companyVerifications.filter((v) => v.userId !== userId) } : {}),
+    jobPosts: db.jobPosts.filter((j) => !removedJobIds.has(j.id)),
+    applications: db.applications.filter((a) => a.studentId !== userId && !removedJobIds.has(a.jobId)),
+    bookmarks: db.bookmarks.filter((b) => b.studentId !== userId && !removedJobIds.has(b.jobId)),
+  }
+}
+
 export function updateApplicationStatus(
   db: Database,
   companyId: string,

@@ -72,7 +72,7 @@ src/
 환경 변수가 없으면 **LocalStorage 데모 모드**, 있으면 **Supabase 모드**(이메일 로그인, 데이터 공유)로 동작합니다.
 
 1. [supabase.com](https://supabase.com)에서 새 프로젝트 생성 (Region: Northeast Asia (Seoul) 권장)
-2. **SQL Editor**에서 `0001_init.sql` → `0002_signup_verification.sql` → `0003_other_certifications.sql` → `0004_job_categories_v2.sql` 순서로 실행 (모두 `supabase/migrations/`)
+2. **SQL Editor**에서 `0001_init.sql` → `0002_signup_verification.sql` → `0003_other_certifications.sql` → `0004_job_categories_v2.sql` → `0005_delete_account.sql` 순서로 실행 (모두 `supabase/migrations/`)
    - 시연용 샘플이 필요하면 `supabase/seed.sql`도 실행합니다. 실제 운영으로 넘어갈 때는 `supabase/remove_sample_data.sql`로 샘플만 지웁니다.
 3. **Project Settings → API**의 Project URL과 anon(publishable) 키를 아래에 입력
    - 로컬: `.env.example`을 `.env.local`로 복사 후 값 입력 → `npm run dev`
@@ -112,6 +112,7 @@ Supabase 기본 메일 서버는 **프로젝트 팀원 주소로만, 시간당 2
 - `supabase/migrations/0002_signup_verification.sql`: 약관 동의 기록, 기업 사업자등록번호(`company_verifications`), users 본인만 조회
 - `supabase/migrations/0003_other_certifications.sql`: 학생 '기타 자격증'(직접 입력), 공개 통계에서 샘플 제외
 - `supabase/migrations/0004_job_categories_v2.sql`: 직무 카테고리 10개로 개편 (없어진 직무는 합쳐진 직무로 이동)
+- `supabase/migrations/0005_delete_account.sql`: 회원 탈퇴 RPC `delete_my_account()` (본인 계정만, 관련 데이터는 외래키로 함께 삭제)
 - `supabase/remove_sample_data.sql`: 시연용 샘플(is_sample) 삭제. 실제 회원·공고와 기준 정보는 유지
 - `supabase/email-templates/`: 한국어 인증·비밀번호 재설정 메일
 - `supabase/seed.sql`: 샘플 데이터 (`npm run seed:sql`로 재생성, 날짜는 실행 시점 기준 상대값)
