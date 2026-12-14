@@ -1,5 +1,6 @@
 import type { Certification, JobPost, Major, Region, Skill, StudentProfile } from '../types'
 import { diffDays, formatWeekdays, parseDate } from './date'
+import { customName, isCustomId, normalizeName, splitOtherCertifications } from './customEntry'
 
 /**
  * 전공 기반 규칙 매칭 알고리즘 (AI 모델 미사용).
@@ -56,13 +57,18 @@ export interface MatchLookup {
 }
 
 const nameOf = <T extends { id: string; name: string }>(list: T[], id: string) =>
-  list.find((x) => x.id === id)?.name ?? id
+  isCustomId(id) ? customName(id) : (list.find((x) => x.id === id)?.name ?? id)
+
+/** 기업이 직접 입력한 항목 이름(정규화)들 */
+const customKeys = (ids: string[]) => new Set(ids.filter(isCustomId).map((id) => normalizeName(customName(id))))
 
 function matchMajor(student: StudentProfile, job: JobPost, lk: MatchLookup): CriterionResult {
   const base = { key: 'major' as const, label: '관련 전공', weight: MATCH_WEIGHTS.major }
   if (job.majorIds.length === 0) return { ...base, evaluated: false, ratio: 0, reasons: [], gaps: [] }
 
-  const exact = student.majorIds.filter((m) => job.majorIds.includes(m))
+  // 직접 입력한 전공은 학생 전공 이름과 같으면(공백·기호 무시) 일치로 봅니다.
+  const customMajors = customKeys(job.majorIds)
+  const exact = student.majorIds.filter((m) => job.majorIds.includes(m) || customMajors.has(normalizeName(nameOf(lk.majors, m))))
   if (exact.length > 0) {
     return { ...base, evaluated: true, ratio: 1, reasons: exact.map((m) => `${nameOf(lk.majors, m)} 전공 일치`), gaps: [] }
   }
@@ -79,8 +85,9 @@ function matchMajor(student: StudentProfile, job: JobPost, lk: MatchLookup): Cri
 
 function matchSkill(student: StudentProfile, job: JobPost, lk: MatchLookup): CriterionResult {
   const base = { key: 'skill' as const, label: '보유 기술', weight: MATCH_WEIGHTS.skill }
-  const required = job.requiredSkillIds
-  const preferred = job.preferredSkillIds.filter((s) => !required.includes(s))
+  // 직접 입력한 기술은 학생이 목록에서만 고를 수 있어 확인할 방법이 없으므로 점수에서 제외합니다.
+  const required = job.requiredSkillIds.filter((s) => !isCustomId(s))
+  const preferred = job.preferredSkillIds.filter((s) => !required.includes(s) && !isCustomId(s))
   const total = required.length * REQUIRED_SKILL_WEIGHT + preferred.length * PREFERRED_SKILL_WEIGHT
   if (total === 0) return { ...base, evaluated: false, ratio: 0, reasons: [], gaps: [] }
 
@@ -146,7 +153,14 @@ function matchCertification(student: StudentProfile, job: JobPost, lk: MatchLook
   if (job.preferredCertificationIds.length === 0) return { ...base, evaluated: false, ratio: 0, reasons: [], gaps: [] }
 
   // 우대 자격증은 "이 중 하나 이상 보유" 조건으로 판단합니다.
-  const hit = job.preferredCertificationIds.filter((c) => student.certificationIds.includes(c))
+  // 직접 입력한 자격증은 학생 자격증 이름이나 학생이 직접 적은 기타 자격증과 이름이 같으면 보유로 봅니다.
+  const studentCertKeys = new Set([
+    ...student.certificationIds.map((c) => normalizeName(nameOf(lk.certifications, c))),
+    ...splitOtherCertifications(student.otherCertifications).map(normalizeName),
+  ])
+  const hit = job.preferredCertificationIds.filter((c) =>
+    isCustomId(c) ? studentCertKeys.has(normalizeName(customName(c))) : student.certificationIds.includes(c),
+  )
   if (hit.length > 0) {
     return { ...base, evaluated: true, ratio: 1, reasons: hit.map((c) => `${nameOf(lk.certifications, c)} 자격증 보유`), gaps: [] }
   }

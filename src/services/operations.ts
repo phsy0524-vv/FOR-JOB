@@ -12,6 +12,7 @@ import type {
 import { isJobOpen } from '../lib/jobs'
 import { computeMatch } from '../lib/matching'
 import { today } from '../lib/date'
+import { CUSTOM_ENTRY_MAX, customName, isCustomId, splitOtherCertifications } from '../lib/customEntry'
 
 /**
  * 비즈니스 규칙 계층.
@@ -117,12 +118,8 @@ export function validateStudentProfile(p: StudentProfile): Record<string, string
 export const OTHER_CERT_MAX = 100
 
 /** 기타 자격증 입력값을 쉼표 기준 목록으로 나눕니다 */
-export function splitOtherCertifications(text: string | undefined): string[] {
-  return (text ?? '')
-    .split(/[,，\n]/)
-    .map((s) => s.trim())
-    .filter(Boolean)
-}
+// 기타 자격증 나누기는 매칭 계산에서도 쓰므로 lib에 두고 여기서 다시 내보냅니다.
+export { splitOtherCertifications }
 
 export function updateStudentProfile(db: Database, actorId: string, profile: StudentProfile): Database {
   const user = requireUser(db, actorId, 'student')
@@ -173,6 +170,9 @@ export function updateCompanyProfile(db: Database, actorId: string, profile: Com
 
 export type JobPostInput = Omit<JobPost, 'id' | 'companyId' | 'industryId' | 'status' | 'isSample' | 'createdAt' | 'updatedAt'>
 
+/** 공고의 전공·기술·자격증 목록 각각 최대 개수 */
+export const JOB_LIST_MAX = 20
+
 export function validateJobPost(input: JobPostInput, mode: 'create' | 'edit' = 'create'): Record<string, string> {
   const e: Record<string, string> = {}
   if (input.title.trim().length < 5) e.title = '공고 제목을 5자 이상 입력해 주세요.'
@@ -195,6 +195,20 @@ export function validateJobPost(input: JobPostInput, mode: 'create' | 'edit' = '
   if (!input.deadline) e.deadline = '모집 마감일을 입력해 주세요.'
   else if (mode === 'create' && input.deadline < today()) e.deadline = '마감일은 오늘 이후여야 합니다.'
   if (input.deadline && input.endDate && input.deadline > input.endDate) e.deadline = '마감일은 근무 종료일 이전이어야 합니다.'
+  const lists: [keyof JobPostInput & string, string[], string][] = [
+    ['majorIds', input.majorIds, '관련 전공'],
+    ['requiredSkillIds', input.requiredSkillIds, '필수 기술'],
+    ['preferredSkillIds', input.preferredSkillIds, '우대 기술'],
+    ['preferredCertificationIds', input.preferredCertificationIds, '우대 자격증'],
+  ]
+  for (const [key, ids, label] of lists) {
+    if (ids.length > JOB_LIST_MAX) e[key] = `${label}은(는) ${JOB_LIST_MAX}개까지 추가할 수 있습니다.`
+    const bad = ids.filter(isCustomId).find((id) => {
+      const name = customName(id)
+      return !name || name !== name.trim() || name.length > CUSTOM_ENTRY_MAX
+    })
+    if (bad !== undefined) e[key] = `직접 입력한 ${label}은(는) 1~${CUSTOM_ENTRY_MAX}자로 입력해 주세요.`
+  }
   return e
 }
 

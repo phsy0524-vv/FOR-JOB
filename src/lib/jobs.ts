@@ -1,5 +1,7 @@
 import type { CompanyProfile, JobCategory, JobPost, PayType, Region, Skill, WorkType } from '../types'
 import { countWorkDays, daysUntil, diffDays, hoursPerDay, today } from './date'
+import { customName, isCustomId } from './customEntry'
+import { nameById } from './lookup'
 
 export const PAY_TYPE_LABEL: Record<PayType, string> = {
   hourly: '시급',
@@ -147,7 +149,9 @@ export function filterJobs(jobs: JobPost[], f: JobFilters, lk: SearchLookup, now
         lk.companies.find((c) => c.userId === job.companyId)?.companyName ?? '',
         lk.categories.find((c) => c.id === job.categoryId)?.name ?? '',
         lk.regions.find((r) => r.id === job.regionId)?.name ?? '',
-        ...[...job.requiredSkillIds, ...job.preferredSkillIds].map((s) => lk.skills.find((x) => x.id === s)?.name ?? ''),
+        ...[...job.requiredSkillIds, ...job.preferredSkillIds].map((s) => nameById(lk.skills, s)),
+        // 기업이 직접 입력한 전공·자격증도 검색되게 합니다.
+        ...[...job.majorIds, ...job.preferredCertificationIds].filter(isCustomId).map(customName),
       ]
         .join(' ')
         .toLowerCase()

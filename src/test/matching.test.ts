@@ -140,3 +140,29 @@ describe('computeMatch', () => {
     expect(r.score).toBeNull()
   })
 })
+
+describe('기업이 직접 입력한 항목과 매칭', () => {
+  const crit = (r: ReturnType<typeof computeMatch>, key: string) => r.criteria.find((c) => c.key === key)!
+
+  it('직접 입력 전공: 학생 전공 이름과 같으면 일치, 다르면 불일치', () => {
+    const same = computeMatch(student(), job({ majorIds: ['custom:산림 경영학'] }), lookup)
+    expect(crit(same, 'major').ratio).toBe(1)
+    const diff = computeMatch(student(), job({ majorIds: ['custom:해양학'] }), lookup)
+    expect(crit(diff, 'major').ratio).toBe(0)
+    expect(crit(diff, 'major').gaps[0]).toContain('해양학')
+  })
+
+  it('직접 입력 기술은 점수 계산에서 빠진다', () => {
+    const r = computeMatch(student(), job({ requiredSkillIds: ['arcgis', 'custom:Pix4D'], preferredSkillIds: [] }), lookup)
+    expect(crit(r, 'skill').ratio).toBe(1)
+    const onlyCustom = computeMatch(student(), job({ requiredSkillIds: ['custom:Pix4D'], preferredSkillIds: [] }), lookup)
+    expect(crit(onlyCustom, 'skill').evaluated).toBe(false)
+  })
+
+  it('직접 입력 자격증: 학생 자격증 이름이나 기타 자격증과 같으면 보유', () => {
+    expect(crit(computeMatch(student(), job({ preferredCertificationIds: ['custom:산림기사'] }), lookup), 'certification').ratio).toBe(1)
+    const etc = student({ certificationIds: [], otherCertifications: '드론 촬영 지도사, 수목치료기술자' })
+    expect(crit(computeMatch(etc, job({ preferredCertificationIds: ['custom:수목치료 기술자'] }), lookup), 'certification').ratio).toBe(1)
+    expect(crit(computeMatch(etc, job({ preferredCertificationIds: ['custom:측량기사'] }), lookup), 'certification').ratio).toBe(0)
+  })
+})

@@ -1,6 +1,7 @@
-import { useEffect, useId, useMemo, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { Link, type LinkProps } from 'react-router-dom'
 import { Check, ChevronDown, Search, X } from 'lucide-react'
+import { CUSTOM_ENTRY_MAX, customName, hasEntry, isCustomId, resolveEntry } from '../../lib/customEntry'
 
 export function cn(...classes: (string | false | null | undefined)[]) {
   return classes.filter(Boolean).join(' ')
@@ -193,6 +194,8 @@ export function MultiSelect({
   max,
   invalid,
   id,
+  allowCustom,
+  customPlaceholder = '목록에 없으면 직접 입력 후 Enter',
 }: {
   options: { id: string; label: string; group?: string }[]
   value: string[]
@@ -201,9 +204,14 @@ export function MultiSelect({
   max?: number
   invalid?: boolean
   id?: string
+  /** 목록에 없는 항목을 직접 입력(Enter)해 추가할 수 있게 합니다. 값은 custom:이름 으로 저장됩니다. */
+  allowCustom?: boolean
+  customPlaceholder?: string
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
+  const [custom, setCustom] = useState('')
+  const [customMsg, setCustomMsg] = useState('')
   const ref = useRef<HTMLDivElement>(null)
   const listId = useId()
 
@@ -230,7 +238,29 @@ export function MultiSelect({
     if (value.includes(optId)) onChange(value.filter((v) => v !== optId))
     else if (!max || value.length < max) onChange([...value, optId])
   }
-  const labelOf = (optId: string) => options.find((o) => o.id === optId)?.label ?? optId
+  const labelOf = (optId: string) => options.find((o) => o.id === optId)?.label ?? customName(optId)
+
+  /** 직접 입력한 글자를 추가합니다. 목록에 같은 이름이 있으면 그 항목을 선택합니다. 추가했으면 true */
+  const addText = (text: string): boolean => {
+    const entry = resolveEntry(options, text)
+    if (!entry) return false
+    if (hasEntry(value, entry, labelOf)) {
+      setCustomMsg(`‘${labelOf(entry)}’은(는) 이미 추가되어 있어요.`)
+      return true
+    }
+    if (max && value.length >= max) {
+      setCustomMsg(`최대 ${max}개까지 추가할 수 있어요.`)
+      return false
+    }
+    onChange([...value, entry])
+    setCustomMsg('')
+    return true
+  }
+  /** 한글 입력 중(조합 중) Enter는 무시해야 글자가 두 번 들어가지 않습니다. */
+  const isEnter = (e: ReactKeyboardEvent<HTMLInputElement>) => e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229
+  const submitCustom = () => {
+    if (addText(custom)) setCustom('')
+  }
 
   return (
     <div className="relative" ref={ref}>
@@ -248,10 +278,47 @@ export function MultiSelect({
         </span>
         <ChevronDown className="size-4 shrink-0 text-slate-400" aria-hidden />
       </button>
+      {allowCustom && (
+        <div className="mt-2">
+          <div className="flex gap-2">
+            <input
+              value={custom}
+              maxLength={CUSTOM_ENTRY_MAX}
+              onChange={(e) => {
+                setCustom(e.target.value)
+                if (customMsg) setCustomMsg('')
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.preventDefault()
+                if (isEnter(e)) submitCustom()
+              }}
+              placeholder={customPlaceholder}
+              aria-label={`${placeholder.replace(/ 선택$/, '')} 직접 입력`}
+              className="input h-9 flex-1 text-sm"
+            />
+            <button
+              type="button"
+              onClick={submitCustom}
+              disabled={!custom.trim()}
+              className="h-9 shrink-0 rounded-lg border border-slate-300 px-3 text-sm font-medium text-slate-700 hover:bg-brand-50 disabled:text-slate-400"
+            >
+              추가
+            </button>
+          </div>
+          {customMsg && <p className="mt-1 text-xs text-slate-500" role="status">{customMsg}</p>}
+        </div>
+      )}
       {value.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1.5">
           {value.map((v) => (
-            <span key={v} className="inline-flex items-center gap-1 rounded-full bg-brand-50 py-0.5 pr-1 pl-2.5 text-xs font-medium text-brand-800 ring-1 ring-brand-200 ring-inset">
+            <span
+              key={v}
+              title={isCustomId(v) ? '직접 입력한 항목' : undefined}
+              className={cn(
+                'inline-flex items-center gap-1 rounded-full py-0.5 pr-1 pl-2.5 text-xs font-medium text-brand-800',
+                isCustomId(v) ? 'border border-dashed border-brand-400 bg-surface' : 'bg-brand-50 ring-1 ring-brand-200 ring-inset',
+              )}
+            >
               {labelOf(v)}
               <button
                 type="button"
@@ -273,12 +340,21 @@ export function MultiSelect({
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="검색"
+              onKeyDown={(e) => {
+                // 검색창의 Enter가 폼 제출로 이어지지 않게 막고, 직접 입력이 가능하면 그 글자를 추가합니다.
+                if (e.key === 'Enter') e.preventDefault()
+                if (allowCustom && isEnter(e) && addText(query)) setQuery('')
+              }}
+              placeholder={allowCustom ? '검색 또는 직접 입력 후 Enter' : '검색'}
               className="w-full text-sm outline-none"
             />
           </div>
           <ul id={listId} role="listbox" aria-multiselectable className="max-h-60 overflow-y-auto py-1">
-            {filtered.length === 0 && <li className="px-3 py-2 text-sm text-slate-400">검색 결과가 없습니다.</li>}
+            {filtered.length === 0 && (
+              <li className="px-3 py-2 text-sm text-slate-400">
+                {allowCustom && query.trim() ? `목록에 없어요. Enter를 누르면 ‘${query.trim()}’을(를) 직접 추가합니다.` : '검색 결과가 없습니다.'}
+              </li>
+            )}
             {filtered.map((o) => {
               const active = value.includes(o.id)
               const disabled = !active && !!max && value.length >= max

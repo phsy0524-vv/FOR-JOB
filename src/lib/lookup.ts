@@ -1,9 +1,11 @@
+import { customName, isCustomId } from './customEntry'
 import type { ApplicationStatus, Database } from '../types'
 
 type Named = { id: string; name: string }
 
+/** id → 이름. 기업이 직접 입력한 항목(custom:이름)은 이름을 그대로 돌려줍니다. */
 export const nameById = <T extends Named>(list: T[], id: string | null | undefined): string =>
-  (id && list.find((x) => x.id === id)?.name) || ''
+  (id && (isCustomId(id) ? customName(id) : list.find((x) => x.id === id)?.name)) || ''
 
 export const namesByIds = <T extends Named>(list: T[], ids: string[]): string[] =>
   ids.map((id) => nameById(list, id)).filter(Boolean)

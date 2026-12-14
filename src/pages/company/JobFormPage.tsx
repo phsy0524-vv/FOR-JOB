@@ -245,27 +245,36 @@ export function JobFormPage() {
           </Field>
         </Section>
 
-        <Section title="자격 및 우대 조건" description="매칭률 계산에 사용됩니다. 요구하지 않는 항목은 비워 두세요.">
-          <Field label="관련 전공" hint="매칭 30점 · 같은 계열 전공은 부분 점수">
-            <MultiSelect options={toOptions(db.majors)} value={form.majorIds} onChange={(v) => set('majorIds', v)} placeholder="전공 선택" />
+        <Section
+          title="자격 및 우대 조건"
+          description="매칭률 계산에 사용됩니다. 요구하지 않는 항목은 비워 두세요. 목록에 없는 항목은 직접 입력하고 Enter를 누르면 추가됩니다."
+        >
+          <Field label="관련 전공" error={errors.majorIds} hint="매칭 30점 · 같은 계열 전공은 부분 점수 · 직접 입력한 전공은 학생 전공 이름과 같을 때만 일치" htmlFor="j-majorIds">
+            <MultiSelect id="j-majorIds" options={toOptions(db.majors)} value={form.majorIds} onChange={(v) => set('majorIds', v)} placeholder="전공 선택" allowCustom invalid={!!errors.majorIds} />
           </Field>
-          <Field label="필수 기술" hint="매칭 30점 중 우대 기술보다 2배 가중">
-            <MultiSelect options={toOptions(db.skills)} value={form.requiredSkillIds} onChange={(v) => set('requiredSkillIds', v)} placeholder="기술 선택" />
+          <Field label="필수 기술" error={errors.requiredSkillIds} hint="매칭 30점 중 우대 기술보다 2배 가중 · 직접 입력한 기술은 공고에 표시되지만 점수에는 반영되지 않음" htmlFor="j-requiredSkillIds">
+            <MultiSelect id="j-requiredSkillIds" options={toOptions(db.skills)} value={form.requiredSkillIds} onChange={(v) => set('requiredSkillIds', v)} placeholder="기술 선택" allowCustom invalid={!!errors.requiredSkillIds} />
           </Field>
-          <Field label="우대 기술">
+          <Field label="우대 기술" error={errors.preferredSkillIds} htmlFor="j-preferredSkillIds">
             <MultiSelect
+              id="j-preferredSkillIds"
               options={toOptions(db.skills).filter((s) => !form.requiredSkillIds.includes(s.id))}
               value={form.preferredSkillIds.filter((s) => !form.requiredSkillIds.includes(s))}
               onChange={(v) => set('preferredSkillIds', v)}
               placeholder="기술 선택"
+              allowCustom
+              invalid={!!errors.preferredSkillIds}
             />
           </Field>
-          <Field label="우대 자격증" hint="매칭 10점 · 하나 이상 보유 시 만점">
+          <Field label="우대 자격증" error={errors.preferredCertificationIds} hint="매칭 10점 · 하나 이상 보유 시 만점 · 직접 입력한 자격증은 학생 자격증 이름과 같을 때 보유로 인정" htmlFor="j-preferredCertificationIds">
             <MultiSelect
+              id="j-preferredCertificationIds"
               options={db.certifications.map((c) => ({ id: c.id, label: c.name, group: c.issuer }))}
               value={form.preferredCertificationIds}
               onChange={(v) => set('preferredCertificationIds', v)}
               placeholder="자격증 선택"
+              allowCustom
+              invalid={!!errors.preferredCertificationIds}
             />
           </Field>
         </Section>

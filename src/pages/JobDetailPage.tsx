@@ -15,6 +15,7 @@ import {
 import { useApp } from '../store/AppContext'
 import { useBookmark } from '../store/hooks'
 import { applyToJob, cancelApplication, validateStudentProfile } from '../services/operations'
+import { customName, isCustomId, normalizeName, splitOtherCertifications } from '../lib/customEntry'
 import { APPLICATION_STATUS, companyOf, gradeLabel, nameById, namesByIds } from '../lib/lookup'
 import { deadlineLabel, formatPay, hourlyEquivalent, isJobOpen, periodLabel } from '../lib/jobs'
 import { daysUntil, formatDate, formatWeekdays } from '../lib/date'
@@ -67,11 +68,15 @@ export function JobDetailPage() {
     currentUser?.role === 'student' ? db.applications.find((a) => a.jobId === job.id && a.studentId === currentUser.id) : undefined
   const isOwner = currentUser?.role === 'company' && currentUser.id === job.companyId
   const applicantCount = db.applications.filter((a) => a.jobId === job.id).length
+  // 내 프로필 항목: id와 이름(정규화) 모두 담아 기업이 직접 입력한 항목도 이름이 같으면 표시합니다.
+  const keysOf = (list: { id: string; name: string }[], ids: string[], extra: string[] = []) =>
+    new Set([...ids, ...[...ids.map((id) => nameById(list, id)), ...extra].map((n) => `name:${normalizeName(n)}`)])
   const has = {
-    majors: new Set(studentProfile?.majorIds ?? []),
+    majors: keysOf(db.majors, studentProfile?.majorIds ?? []),
     skills: new Set(studentProfile?.skillIds ?? []),
-    certs: new Set(studentProfile?.certificationIds ?? []),
+    certs: keysOf(db.certifications, studentProfile?.certificationIds ?? [], splitOtherCertifications(studentProfile?.otherCertifications)),
   }
+  const mine = (set: Set<string>, id: string) => (isCustomId(id) ? set.has(`name:${normalizeName(customName(id))}`) : set.has(id))
   const profileReady = studentProfile ? Object.keys(validateStudentProfile(studentProfile)).length === 0 : false
   const saved = isSaved(job.id)
   const dday = daysUntil(job.deadline)
@@ -207,7 +212,7 @@ export function JobDetailPage() {
                 <div>
                   <p className="mb-1.5 text-xs font-semibold text-slate-500">우대 전공</p>
                   <div className="flex flex-wrap gap-1.5">
-                    {job.majorIds.length ? job.majorIds.map((m) => <Tag key={m} highlight={has.majors.has(m)}>{nameById(db.majors, m)}</Tag>) : <span className="text-slate-500">전공 무관</span>}
+                    {job.majorIds.length ? job.majorIds.map((m) => <Tag key={m} highlight={mine(has.majors, m)}>{nameById(db.majors, m)}</Tag>) : <span className="text-slate-500">전공 무관</span>}
                   </div>
                 </div>
                 <div>
@@ -225,7 +230,7 @@ export function JobDetailPage() {
                 <div>
                   <p className="mb-1.5 text-xs font-semibold text-slate-500">우대 자격증 (하나 이상 보유 시 우대)</p>
                   <div className="flex flex-wrap gap-1.5">
-                    {job.preferredCertificationIds.length ? job.preferredCertificationIds.map((c) => <Tag key={c} highlight={has.certs.has(c)}>{nameById(db.certifications, c)}</Tag>) : <span className="text-slate-500">없음</span>}
+                    {job.preferredCertificationIds.length ? job.preferredCertificationIds.map((c) => <Tag key={c} highlight={mine(has.certs, c)}>{nameById(db.certifications, c)}</Tag>) : <span className="text-slate-500">없음</span>}
                   </div>
                 </div>
                 {studentProfile && <p className="text-xs text-slate-400">✓ 표시는 내 프로필에 등록된 항목입니다.</p>}

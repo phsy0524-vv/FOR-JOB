@@ -57,3 +57,16 @@ describe('기타 자격증', () => {
     expect(validateStudentProfile({ ...p, otherCertifications: '가'.repeat(100) }).otherCertifications).toBeUndefined()
   })
 })
+
+describe('공고 직접 입력 항목 검증', () => {
+  it('직접 입력은 1~30자, 목록은 20개까지', async () => {
+    const { validateJobPost, JOB_LIST_MAX } = await import('../services/operations')
+    const { createSeedDatabase } = await import('../services/storage')
+    const base = createSeedDatabase().jobPosts[0]
+    expect(validateJobPost({ ...base, majorIds: ['custom:산림자원학과'] }, 'edit').majorIds).toBeUndefined()
+    expect(validateJobPost({ ...base, majorIds: ['custom:'] }, 'edit').majorIds).toContain('1~30자')
+    expect(validateJobPost({ ...base, requiredSkillIds: [`custom:${'가'.repeat(31)}`] }, 'edit').requiredSkillIds).toContain('1~30자')
+    const many = Array.from({ length: JOB_LIST_MAX + 1 }, (_, i) => `custom:자격${i}`)
+    expect(validateJobPost({ ...base, preferredCertificationIds: many }, 'edit').preferredCertificationIds).toContain('20개')
+  })
+})
