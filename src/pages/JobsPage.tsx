@@ -162,7 +162,7 @@ function KeywordSearch({ initial, onSearch }: { initial: string; onSearch: (keyw
 // ───────────── 페이지 ─────────────
 
 export function JobsPage() {
-  const { db, currentUser, matchFor } = useApp()
+  const { db, mode, currentUser, matchFor } = useApp()
   const [searchParams, setSearchParams] = useSearchParams()
   const filters = useMemo(() => parseFilters(searchParams), [searchParams])
   const isStudent = currentUser?.role === 'student'
@@ -201,7 +201,7 @@ export function JobsPage() {
     <div className="container-page py-8">
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-slate-900">아르바이트 공고</h1>
-        <p className="mt-1 text-sm text-slate-500">전공과 역량을 살릴 수 있는 산림 분야 아르바이트를 찾아보세요. (모든 공고는 시연용 가상 데이터)</p>
+        <p className="mt-1 text-sm text-slate-500">전공과 역량을 살릴 수 있는 산림 분야 아르바이트를 찾아보세요.{mode === 'local' && ' (모든 공고는 시연용 가상 데이터)'}</p>
       </div>
 
       {/* key로 URL 검색어가 바뀔 때 입력값을 다시 맞춥니다 */}

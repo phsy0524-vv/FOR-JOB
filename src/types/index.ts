@@ -90,6 +90,8 @@ export interface StudentProfile {
   /** 1~4학년, 5 = 졸업예정/초과학기 */
   grade: number
   certificationIds: ID[]
+  /** 목록에 없는 자격증(직접 입력, 쉼표로 구분). 매칭 점수에는 반영되지 않습니다 */
+  otherCertifications?: string
   skillIds: ID[]
   preferredRegionIds: ID[]
   availableDays: Weekday[]

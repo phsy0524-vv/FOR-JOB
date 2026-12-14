@@ -55,6 +55,7 @@ export function emptyStudentProfile(userId: string, name: string): StudentProfil
     majorIds: [],
     grade: 1,
     certificationIds: [],
+    otherCertifications: '',
     skillIds: [],
     preferredRegionIds: [],
     availableDays: [],
@@ -107,7 +108,20 @@ export function validateStudentProfile(p: StudentProfile): Record<string, string
     errors.availableUntil = '종료일은 시작일 이후여야 합니다.'
   }
   if (p.intro.length > 1000) errors.intro = '자기소개는 1000자 이내로 입력해 주세요.'
+  if ((p.otherCertifications ?? '').length > OTHER_CERT_MAX) {
+    errors.otherCertifications = `기타 자격증은 ${OTHER_CERT_MAX}자 이내로 입력해 주세요.`
+  }
   return errors
+}
+
+export const OTHER_CERT_MAX = 100
+
+/** 기타 자격증 입력값을 쉼표 기준 목록으로 나눕니다 */
+export function splitOtherCertifications(text: string | undefined): string[] {
+  return (text ?? '')
+    .split(/[,，\n]/)
+    .map((s) => s.trim())
+    .filter(Boolean)
 }
 
 export function updateStudentProfile(db: Database, actorId: string, profile: StudentProfile): Database {
@@ -115,7 +129,13 @@ export function updateStudentProfile(db: Database, actorId: string, profile: Stu
   if (profile.userId !== actorId) throw new DomainError('본인 프로필만 수정할 수 있습니다.')
   const errors = validateStudentProfile(profile)
   if (Object.keys(errors).length > 0) throw new DomainError(Object.values(errors)[0])
-  const next = { ...profile, name: profile.name.trim(), university: profile.university.trim(), updatedAt: nowIso() }
+  const next = {
+    ...profile,
+    name: profile.name.trim(),
+    university: profile.university.trim(),
+    otherCertifications: splitOtherCertifications(profile.otherCertifications).join(', '),
+    updatedAt: nowIso(),
+  }
   return {
     ...db,
     users: db.users.map((u) => (u.id === user.id ? { ...u, displayName: next.name } : u)),

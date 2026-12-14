@@ -43,3 +43,17 @@ describe('이메일·비밀번호', () => {
     expect(passwordError('12345678')).toMatch('영문과 숫자')
   })
 })
+
+describe('기타 자격증', () => {
+  it('쉼표·줄바꿈으로 나누고 빈 항목을 버린다', async () => {
+    const { splitOtherCertifications } = await import('../services/operations')
+    expect(splitOtherCertifications(' 산림치유지도사 2급, 수목치료기술자 ,,\n목공기능사 ')).toEqual(['산림치유지도사 2급', '수목치료기술자', '목공기능사'])
+    expect(splitOtherCertifications(undefined)).toEqual([])
+  })
+  it('100자를 넘으면 오류', async () => {
+    const { emptyStudentProfile, validateStudentProfile } = await import('../services/operations')
+    const p = { ...emptyStudentProfile('u', '홍길동'), university: '한빛대', majorIds: ['ecology'], otherCertifications: '가'.repeat(101) }
+    expect(validateStudentProfile(p).otherCertifications).toBeTruthy()
+    expect(validateStudentProfile({ ...p, otherCertifications: '가'.repeat(100) }).otherCertifications).toBeUndefined()
+  })
+})

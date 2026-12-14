@@ -12,7 +12,7 @@ import {
   Users,
 } from 'lucide-react'
 import { useApp } from '../../store/AppContext'
-import { setJobStatus, updateApplicationStatus, updateCompanyProfile, validateCompanyProfile } from '../../services/operations'
+import { setJobStatus, splitOtherCertifications, updateApplicationStatus, updateCompanyProfile, validateCompanyProfile } from '../../services/operations'
 import { APPLICATION_STATUS, gradeLabel, nameById, namesByIds } from '../../lib/lookup'
 import { deadlineLabel, formatPay, isJobOpen } from '../../lib/jobs'
 import { computeMatch } from '../../lib/matching'
@@ -332,12 +332,15 @@ export function ApplicantsPage() {
                         <div>
                           <dt className="text-xs text-slate-500">자격증</dt>
                           <dd className="mt-1 flex flex-wrap gap-1">
-                            {student.certificationIds.length
-                              ? student.certificationIds.map((c) => (
-                                  <Tag key={c} highlight={job.preferredCertificationIds.includes(c)}>
-                                    {nameById(db.certifications, c)}
-                                  </Tag>
-                                ))
+                            {student.certificationIds.length || student.otherCertifications
+                              ? [
+                                  ...student.certificationIds.map((c) => (
+                                    <Tag key={c} highlight={job.preferredCertificationIds.includes(c)}>
+                                      {nameById(db.certifications, c)}
+                                    </Tag>
+                                  )),
+                                  ...splitOtherCertifications(student.otherCertifications).map((c) => <Tag key={`etc-${c}`}>{c}</Tag>),
+                                ]
                               : <span className="text-slate-400">없음</span>}
                           </dd>
                         </div>
@@ -436,7 +439,7 @@ function VerificationNotice({ verification }: { verification?: CompanyVerificati
 }
 
 export function CompanyProfilePage() {
-  const { db, currentUser, companyProfile, mutate } = useApp()
+  const { db, mode, currentUser, companyProfile, mutate } = useApp()
   const navigate = useNavigate()
   const [form, setForm] = useState<CompanyProfile>(companyProfile!)
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -462,7 +465,7 @@ export function CompanyProfilePage() {
   return (
     <div className="container-page max-w-3xl py-8">
       <h1 className="text-2xl font-bold text-slate-900">기업 정보 관리</h1>
-      <p className="mt-1 text-sm text-slate-500">공고 상세 페이지에 표시되는 기업 정보입니다. 시연용 가상 정보를 입력하세요.</p>
+      <p className="mt-1 text-sm text-slate-500">공고 상세 페이지에 표시되는 기업 정보입니다.{mode === 'local' && ' 시연용 가상 정보를 입력하세요.'}</p>
       <VerificationNotice verification={db.companyVerifications?.find((v) => v.userId === currentUser!.id)} />
       <form onSubmit={submit} className="card mt-6 space-y-5 p-5 sm:p-6" noValidate>
         <div className="grid gap-5 sm:grid-cols-2">

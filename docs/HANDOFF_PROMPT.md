@@ -15,7 +15,7 @@
 ## 1. 저장소·배포
 - GitHub: https://github.com/phsy0524-vv/FOR-JOB (main 브랜치, push하면 Vercel이 자동 배포)
 - 배포: https://for-job-kappa.vercel.app (Vercel Production/Preview에 VITE_SUPABASE_URL·VITE_SUPABASE_ANON_KEY 설정됨 → Supabase 모드)
-- Supabase: 0001·0002·seed 실행 완료, Confirm email 켬. 로컬은 .env.local(커밋 안 함)에 같은 두 값을 넣는다.
+- Supabase: 0001·0002·seed 실행 완료, Confirm email 켬. 0003(기타 자격증)과 remove_sample_data.sql(샘플 삭제)은 사용자 실행 필요 여부를 확인할 것. 로컬은 .env.local(커밋 안 함)에 같은 두 값을 넣는다.
   비로그인 방문자에게 권한 없는 표는 요청하지 않으며(MEMBER_ONLY_TABLES), 권한 없음(42501)은 빈 목록으로 처리한다.
 - 시작: git clone → npm install → npm run dev (http://localhost:5173)
 - 검증 명령: npm test (Vitest 31개), npm run build (tsc + vite), npx oxlint

@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { Award, Bookmark, CalendarCheck, ClipboardList, MapPin, PartyPopper, Pencil, Sparkles, Wrench } from 'lucide-react'
 import { useApp } from '../../store/AppContext'
-import { cancelApplication, updateStudentProfile, validateStudentProfile } from '../../services/operations'
+import { OTHER_CERT_MAX, cancelApplication, splitOtherCertifications, updateStudentProfile, validateStudentProfile } from '../../services/operations'
 import { APPLICATION_STATUS, GRADE_OPTIONS, companyOf, gradeLabel, namesByIds, toOptions } from '../../lib/lookup'
 import { formatDateTime, formatWeekdays, WEEKDAYS } from '../../lib/date'
 import { deadlineLabel, formatPay, isJobOpen } from '../../lib/jobs'
@@ -112,7 +112,7 @@ export function StudentMyPage() {
                 )}
               </ProfileRow>
               <ProfileRow icon={<Award className="size-4" />} label="자격증">
-                {namesByIds(db.certifications, profile.certificationIds).join(', ') || '없음'}
+                {[...namesByIds(db.certifications, profile.certificationIds), ...splitOtherCertifications(profile.otherCertifications)].join(', ') || '없음'}
               </ProfileRow>
               <ProfileRow icon={<MapPin className="size-4" />} label="희망 지역">
                 {profile.preferredRegionIds.map((r) => db.regions.find((x) => x.id === r)?.shortName).join(', ') || '미등록'}
@@ -261,11 +261,12 @@ function ProfileRow({ icon, label, children }: { icon: ReactNode; label: string;
 // ───────────── 프로필 편집 ─────────────
 
 export function StudentProfilePage() {
-  const { db, currentUser, studentProfile, mutate } = useApp()
+  const { db, mode, currentUser, studentProfile, mutate } = useApp()
   const navigate = useNavigate()
   const returnTo = (useLocation().state as { returnTo?: string } | null)?.returnTo
   const [form, setForm] = useState<StudentProfile>(studentProfile!)
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const [otherCertOn, setOtherCertOn] = useState(!!studentProfile?.otherCertifications)
   const set = <K extends keyof StudentProfile>(k: K, v: StudentProfile[K]) => {
     setForm((f) => ({ ...f, [k]: v }))
     if (errors[k as string]) setErrors((e) => ({ ...e, [k]: '' }))
@@ -288,7 +289,7 @@ export function StudentProfilePage() {
   return (
     <div className="container-page max-w-3xl py-8">
       <h1 className="text-2xl font-bold text-slate-900">프로필 관리</h1>
-      <p className="mt-1 text-sm text-slate-500">전공과 보유 역량을 등록하면 공고별 매칭률과 추천 이유를 확인할 수 있습니다. 실제 개인정보는 입력하지 마세요.</p>
+      <p className="mt-1 text-sm text-slate-500">전공과 보유 역량을 등록하면 공고별 매칭률과 추천 이유를 확인할 수 있습니다.{mode === 'local' && ' 실제 개인정보는 입력하지 마세요.'}</p>
 
       <form onSubmit={submit} className="mt-6 space-y-6" noValidate>
         <fieldset className="card space-y-5 p-5 sm:p-6">
@@ -337,7 +338,36 @@ export function StudentProfilePage() {
               onChange={(v) => set('certificationIds', v)}
               placeholder="자격증 선택"
             />
+            <label className="mt-2 flex w-fit cursor-pointer items-center gap-2 text-sm text-slate-600">
+              <input
+                type="checkbox"
+                className="size-4 accent-brand-700"
+                checked={otherCertOn}
+                onChange={(e) => {
+                  setOtherCertOn(e.target.checked)
+                  if (!e.target.checked) set('otherCertifications', '')
+                }}
+              />
+              기타 (목록에 없는 자격증 직접 입력)
+            </label>
           </Field>
+          {otherCertOn && (
+            <Field
+              label="기타 자격증"
+              error={errors.otherCertifications}
+              hint="여러 개는 쉼표(,)로 구분해 주세요. 기업에 그대로 표시되며, 매칭 점수에는 반영되지 않습니다."
+              htmlFor="f-otherCertifications"
+            >
+              <input
+                id="f-otherCertifications"
+                className={cn('input', errors.otherCertifications && 'input-error')}
+                placeholder="예: 산림치유지도사 2급, 수목치료기술자"
+                maxLength={OTHER_CERT_MAX}
+                value={form.otherCertifications ?? ''}
+                onChange={(e) => set('otherCertifications', e.target.value)}
+              />
+            </Field>
+          )}
           <Field label="관심 직무">
             <ChipGroup options={categories.map((c) => ({ id: c.id, label: c.name }))} value={form.interestCategoryIds} onChange={(v) => set('interestCategoryIds', v)} />
           </Field>

@@ -42,7 +42,7 @@ function InfoRow({ label, children }: { label: string; children: ReactNode }) {
 export function JobDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { db, currentUser, studentProfile, matchFor, mutate } = useApp()
+  const { db, mode, currentUser, studentProfile, matchFor, mutate } = useApp()
   const { isSaved, toggle, canBookmark } = useBookmark()
   const [applyOpen, setApplyOpen] = useState(false)
   const [message, setMessage] = useState('')
@@ -301,8 +301,8 @@ export function JobDetailPage() {
               <div className="card p-5 text-sm">
                 <p className="font-semibold text-slate-800">나와 이 공고의 매칭률은?</p>
                 <p className="mt-1 text-slate-500">대학생 계정으로 전환하면 전공·역량 매칭률과 추천 이유를 확인할 수 있습니다.</p>
-                <ButtonLink to="/login" variant="secondary" size="sm" className="mt-3 w-full">
-                  대학생 데모 계정 체험
+                <ButtonLink to={mode === 'supabase' ? '/signup/student' : '/login'} variant="secondary" size="sm" className="mt-3 w-full">
+                  {mode === 'supabase' ? '대학생으로 가입하기' : '대학생 데모 계정 체험'}
                 </ButtonLink>
               </div>
             )

@@ -22,7 +22,7 @@ import { MatchDisclaimer } from '../components/jobs/Match'
 import { CategoryIcon } from '../components/ui/CategoryIcon'
 import { Badge, ButtonLink, EmptyState } from '../components/ui'
 
-const QUICK_KEYWORDS = ['ArcGIS', 'LiDAR', '드론', '식생조사', '흉고직경', 'Python']
+const QUICK_KEYWORDS = ['GIS', 'LiDAR', '드론', '산림조합', '산림청']
 
 function SectionHeader({ title, description, to, linkLabel = '전체 보기' }: { title: string; description?: string; to?: string; linkLabel?: string }) {
   return (
@@ -49,7 +49,7 @@ function Section({ children, muted }: { children: ReactNode; muted?: boolean }) 
 }
 
 export function HomePage() {
-  const { db, currentUser, studentProfile, matchFor } = useApp()
+  const { db, mode, currentUser, studentProfile, matchFor } = useApp()
   const navigate = useNavigate()
   const [keyword, setKeyword] = useState('')
   const [region, setRegion] = useState('')
@@ -221,8 +221,8 @@ export function HomePage() {
                 <p className="mt-1 text-sm text-slate-500">예: "산림자원학 전공 일치 · 흉고직경 측정 역량 보유 · 강원특별자치도 근무 가능"</p>
               </div>
             </div>
-            <ButtonLink to="/login" className="w-full sm:w-auto">
-              대학생 데모 계정 체험
+            <ButtonLink to={mode === 'supabase' ? '/signup/student' : '/login'} className="w-full sm:w-auto">
+              {mode === 'supabase' ? '대학생으로 가입하기' : '대학생 데모 계정 체험'}
             </ButtonLink>
           </div>
         )}
@@ -231,7 +231,15 @@ export function HomePage() {
       {/* 신규 공고 */}
       <Section>
         <SectionHeader title="신규 등록 공고" to="/jobs?sort=latest" />
-        <JobGrid jobs={latest} />
+        {latest.length > 0 ? (
+          <JobGrid jobs={latest} />
+        ) : (
+          <EmptyState
+            title="아직 모집 중인 공고가 없습니다."
+            description="첫 공고를 등록하는 기업이 되어 보세요. 새 공고가 올라오면 이곳에 표시됩니다."
+            action={<ButtonLink to={currentUser?.role === 'company' ? '/company/jobs/new' : '/business'}>채용 공고 등록</ButtonLink>}
+          />
+        )}
       </Section>
 
       {/* 마감 임박 + 지역별 */}
@@ -258,6 +266,7 @@ export function HomePage() {
                     <span className="font-semibold text-brand-700">{count}건</span>
                   </Link>
                 ))}
+              {openJobs.length === 0 && <p className="px-4 py-6 text-center text-sm text-slate-400">모집 중인 공고가 없습니다.</p>}
               {remoteCount > 0 && (
                 <Link to="/jobs?workType=원격 근무" className="flex items-center justify-between px-4 py-3 text-sm hover:bg-slate-50">
                   <span className="text-slate-700">원격(재택) 근무</span>
