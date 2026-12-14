@@ -33,25 +33,27 @@ function literal(key: string, v: unknown): string {
   return quote(String(v))
 }
 
-function insert(table: string, rows: object[]): string {
+function insert(table: string, rows: object[], onConflictKey?: string): string {
   if (rows.length === 0) return ''
   const keys = Object.keys(rows[0])
   const cols = keys.map((k) => `"${camelToSnake(k)}"`).join(', ')
   const values = rows.map((r) => `  (${keys.map((k) => literal(k, (r as Record<string, unknown>)[k])).join(', ')})`).join(',\n')
-  return `insert into public.${table} (${cols}) values\n${values};\n`
+  // 기준 정보는 마이그레이션(예: 0004)이 이미 넣었을 수 있으므로 겹치면 건너뜁니다
+  const conflict = onConflictKey ? `\non conflict ("${onConflictKey}") do nothing` : ''
+  return `insert into public.${table} (${cols}) values\n${values}${conflict};\n`
 }
 
 const sql = [
   '-- 자동 생성 파일입니다. 직접 수정하지 말고 `npm run seed:sql`로 다시 만드세요.',
-  '-- FOR:JOB 시연용 가상 데이터 (실제 기업·인물·공고 아님). 0001_init.sql 실행 후 실행합니다.',
+  '-- FOR:JOB 시연용 가상 데이터 (실제 기업·인물·공고 아님). 마이그레이션(0001~) 실행 후 실행합니다.',
   '-- 다시 넣으려면 먼저: truncate public.industries, public.users cascade;  (실제 회원도 삭제되니 주의)',
   'begin;',
-  insert('industries', db.industries),
-  insert('job_categories', db.jobCategories),
-  insert('majors', db.majors),
-  insert('skills', db.skills),
-  insert('certifications', db.certifications),
-  insert('regions', db.regions),
+  insert('industries', db.industries, 'id'),
+  insert('job_categories', db.jobCategories, 'id'),
+  insert('majors', db.majors, 'id'),
+  insert('skills', db.skills, 'id'),
+  insert('certifications', db.certifications, 'id'),
+  insert('regions', db.regions, 'id'),
   insert('users', db.users),
   insert('student_profiles', db.studentProfiles),
   insert('company_profiles', db.companyProfiles),

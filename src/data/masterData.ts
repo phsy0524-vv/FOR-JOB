@@ -14,19 +14,24 @@ export const industries: Industry[] = [
 ]
 
 export const jobCategories: JobCategory[] = [
-  { id: 'field-survey', industryId: 'forest', name: '산림 현장조사', description: '표준지 설정, 흉고직경·수고 측정 등 현장 조사', icon: 'TreePine', order: 1 },
-  { id: 'resource-survey', industryId: 'forest', name: '산림자원조사', description: '국가산림자원조사 방식의 임분·수종 조사', icon: 'ClipboardList', order: 2 },
-  { id: 'management-plan', industryId: 'forest', name: '산림경영계획', description: '경영계획서 작성 및 사업량 산출 보조', icon: 'FileText', order: 3 },
-  { id: 'gis', industryId: 'forest', name: '산림 GIS·공간정보', description: 'ArcGIS/QGIS 기반 도면·공간DB 구축', icon: 'Map', order: 4 },
-  { id: 'drone', industryId: 'forest', name: '드론·항공영상', description: 'UAV 촬영 및 정사영상 제작 보조', icon: 'Plane', order: 5 },
-  { id: 'lidar', industryId: 'forest', name: 'LiDAR 데이터', description: '점군 취득, 필터링, 수관·수고 추출', icon: 'ScanLine', order: 6 },
-  { id: 'data-analysis', industryId: 'forest', name: '산림 데이터 분석', description: '조사 데이터 정리, 통계, 시각화', icon: 'BarChart3', order: 7 },
-  { id: 'ecology', industryId: 'forest', name: '생태·식생조사', description: '식물상·식생 모니터링, 생태 조사', icon: 'Leaf', order: 8 },
-  { id: 'restoration', industryId: 'forest', name: '산림복원·조림', description: '조림, 사방, 훼손지 복원 현장 보조', icon: 'Sprout', order: 9 },
-  { id: 'research', industryId: 'forest', name: '산림 연구보조', description: '연구과제 실험·조사·자료 정리', icon: 'FlaskConical', order: 10 },
-  { id: 'admin-support', industryId: 'forest', name: '산림 행정·사무보조', description: '사업 서류, 행정 지원, 자료 입력', icon: 'Briefcase', order: 11 },
-  { id: 'education', industryId: 'forest', name: '산림교육·체험', description: '숲 체험 프로그램 운영 보조', icon: 'GraduationCap', order: 12 },
+  { id: 'field-survey', industryId: 'forest', name: '산림 현장조사', description: '표준지 설정, 흉고직경·수고 측정, 조림·복원 현장 보조', icon: 'TreePine', order: 1 },
+  { id: 'resource-survey', industryId: 'forest', name: '산림 자원조사', description: '국가산림자원조사·경영계획 현지조사 등 임분·수종 조사', icon: 'ClipboardList', order: 2 },
+  { id: 'research', industryId: 'forest', name: '산림 연구보조', description: '연구과제 실험·조사·자료 정리', icon: 'FlaskConical', order: 3 },
+  { id: 'gis', industryId: 'forest', name: '산림 GIS‧공간정보', description: 'ArcGIS/QGIS 도면·공간DB 구축, LiDAR 점군 처리', icon: 'Map', order: 4 },
+  { id: 'drone', industryId: 'forest', name: '드론‧항공영상', description: 'UAV 촬영 및 정사영상 제작 보조', icon: 'Plane', order: 5 },
+  { id: 'forest-road', industryId: 'forest', name: '임도 측량‧조사', description: '임도 노선 측량, 시설 현황·피해 조사 보조', icon: 'Route', order: 6 },
+  { id: 'ecology', industryId: 'forest', name: '산림 생태‧식생조사', description: '식물상·식생 모니터링, 생태 조사', icon: 'Leaf', order: 7 },
+  { id: 'data-analysis', industryId: 'forest', name: '산림데이터 분석', description: '조사 데이터 정리, 통계, 시각화', icon: 'BarChart3', order: 8 },
+  { id: 'admin-support', industryId: 'forest', name: '행정‧사무보조', description: '사업 서류, 행정 지원, 자료 입력', icon: 'Briefcase', order: 9 },
+  { id: 'education', industryId: 'forest', name: '산림교육‧체험', description: '숲 체험 프로그램 운영 보조', icon: 'GraduationCap', order: 10 },
 ]
+
+/** 2026-12 개편으로 없어진 직무 → 합쳐진 직무 (supabase/migrations/0004_job_categories_v2.sql과 같은 규칙) */
+export const RETIRED_CATEGORY_MAP: Record<string, string> = {
+  'management-plan': 'resource-survey',
+  lidar: 'gis',
+  restoration: 'field-survey',
+}
 
 const F = ['forest']
 

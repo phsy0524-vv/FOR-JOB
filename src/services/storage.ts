@@ -2,6 +2,7 @@ import type { Database } from '../types'
 import { certifications, industries, jobCategories, majors, regions, skills } from '../data/masterData'
 import { buildSampleData } from '../data/sampleData'
 import { computeMatch } from '../lib/matching'
+import { withCurrentMasterData } from '../lib/categories'
 
 /**
  * 영속 계층 (LocalStorage).
@@ -59,7 +60,7 @@ export function loadDatabase(): LoadResult {
     const raw = localStorage.getItem(DB_KEY)
     if (raw) {
       const parsed: unknown = JSON.parse(raw)
-      if (isDatabase(parsed)) return { db: parsed, recovered: false }
+      if (isDatabase(parsed)) return { db: withCurrentMasterData(parsed), recovered: false }
     }
     const db = createSeedDatabase()
     saveDatabase(db)

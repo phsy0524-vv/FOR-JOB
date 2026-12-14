@@ -26,7 +26,7 @@ const lookupOf = (db: ReturnType<typeof createSeedDatabase>) => ({
 function newJobInput(): JobPostInput {
   const now = new Date()
   return {
-    categoryId: 'lidar',
+    categoryId: 'gis',
     title: '시연용 LiDAR 수관 추출 보조',
     position: 'LiDAR 분석 보조',
     description: '• 점군 데이터에서 수관 경계 추출\n• 결과 검수',
@@ -62,7 +62,7 @@ describe('시드 데이터', () => {
     expect(db.jobPosts.length).toBeGreaterThanOrEqual(20)
     expect(db.studentProfiles.length).toBeGreaterThanOrEqual(10)
     expect(db.applications.length).toBeGreaterThan(0)
-    expect(db.jobCategories.filter((c) => c.industryId === 'forest')).toHaveLength(12)
+    expect(db.jobCategories.filter((c) => c.industryId === 'forest')).toHaveLength(10)
     expect(db.jobPosts.every((j) => j.isSample)).toBe(true)
   })
 

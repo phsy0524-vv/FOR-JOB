@@ -168,7 +168,7 @@ export function HomePage() {
 
       {/* 직무 카테고리 */}
       <Section>
-        <SectionHeader title="직무별 카테고리" description="산림 분야 12개 직무로 시작해 다른 전공 분야로 확장합니다." to="/jobs" />
+        <SectionHeader title="직무별 카테고리" description={`산림 분야 ${categories.length}개 직무로 시작해 다른 전공 분야로 확장합니다.`} to="/jobs" />
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
           {categories.map((c) => (
             <Link
