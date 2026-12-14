@@ -29,7 +29,7 @@ React 19 + TypeScript + Vite 8 + Tailwind CSS v4(@tailwindcss/vite) + React Rout
 - src/config/brand.ts: 서비스명·문구 (이름 변경은 여기 + index.html <title>)
 - src/types/index.ts: 데이터 모델. users, student_profiles, company_profiles, job_posts, applications,
   bookmarks, industries, majors, skills, certifications, job_categories, regions 와 1:1 대응
-- src/data/masterData.ts: 산업·직무 카테고리(산림 12개)·전공·기술·자격증·지역. 코드에 고정하지 않고 데이터로 관리
+- src/data/masterData.ts: 산업·직무 카테고리(산림 10개, 화면 문구의 직무 수는 데이터 개수로 자동 표시)·전공·기술·자격증·지역. 코드에 고정하지 않고 데이터로 관리
 - src/data/sampleData.ts: 가상 데이터(기업 10, 공고 22, 학생 12, 지원 16). 날짜는 생성 시점 기준 상대값
 - src/lib/matching.ts: 규칙 기반 매칭(0~100). 전공30/기술30/지역15/일정15/자격증10.
   공고가 요구하지 않는 항목은 제외 후 100점 환산. 같은 계열 전공 50%, 필수 기술 2배 가중,

@@ -12,11 +12,11 @@ type Variant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger'
 type Size = 'sm' | 'md' | 'lg'
 
 const variantClass: Record<Variant, string> = {
-  primary: 'bg-brand-700 text-white hover:bg-brand-800 disabled:bg-slate-300',
-  secondary: 'bg-brand-50 text-brand-800 hover:bg-brand-100 disabled:text-slate-400',
-  outline: 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:text-slate-400',
-  ghost: 'text-slate-600 hover:bg-slate-100 disabled:text-slate-400',
-  danger: 'border border-red-200 bg-white text-red-600 hover:bg-red-50 disabled:text-slate-400',
+  primary: 'bg-brand-700 text-white shadow-card hover:bg-brand-800 active:bg-brand-900 disabled:bg-slate-300 disabled:text-white disabled:shadow-none',
+  secondary: 'bg-brand-50 text-brand-800 hover:bg-brand-100 active:bg-brand-200 disabled:bg-slate-100 disabled:text-slate-400',
+  outline: 'border border-slate-300 bg-surface text-slate-700 hover:border-brand-300 hover:bg-brand-50 hover:text-brand-800 active:bg-brand-100 disabled:border-slate-200 disabled:bg-surface disabled:text-slate-400',
+  ghost: 'text-slate-600 hover:bg-brand-50 hover:text-brand-800 active:bg-brand-100 disabled:bg-transparent disabled:text-slate-400',
+  danger: 'border border-red-200 bg-surface text-error hover:border-red-300 hover:bg-red-50 active:bg-red-100 disabled:text-slate-400',
 }
 const sizeClass: Record<Size, string> = {
   sm: 'h-8 px-3 text-sm gap-1.5',
@@ -26,7 +26,7 @@ const sizeClass: Record<Size, string> = {
 
 export function buttonClass(variant: Variant = 'primary', size: Size = 'md', extra?: string) {
   return cn(
-    'inline-flex shrink-0 items-center justify-center rounded-lg font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed',
+    'inline-flex shrink-0 items-center justify-center rounded-lg font-semibold whitespace-nowrap transition-colors duration-150 disabled:cursor-not-allowed',
     variantClass[variant],
     sizeClass[size],
     extra,
@@ -82,7 +82,7 @@ export function Tag({ children, highlight }: { children: ReactNode; highlight?: 
     <span
       className={cn(
         'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs whitespace-nowrap',
-        highlight ? 'bg-brand-100 font-medium text-brand-800' : 'bg-slate-100 text-slate-600',
+        highlight ? 'bg-brand-100 font-medium text-brand-800 ring-1 ring-brand-200 ring-inset' : 'bg-slate-100 text-slate-600',
       )}
     >
       {highlight && <Check className="size-3" aria-hidden />}
@@ -136,12 +136,12 @@ export function Field({
 
 export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
-    <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2.5 text-sm hover:bg-slate-50">
+    <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-slate-200 bg-surface px-3 py-2.5 text-sm transition-colors hover:border-brand-300 hover:bg-brand-50/50 has-[:checked]:border-brand-300 has-[:checked]:bg-brand-50/60">
       <span className="text-slate-700">{label}</span>
       <input type="checkbox" className="peer sr-only" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       <span
         aria-hidden
-        className="relative h-5 w-9 shrink-0 rounded-full bg-slate-300 transition-colors peer-checked:bg-brand-600 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-600/40 after:absolute after:top-0.5 after:left-0.5 after:size-4 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-4"
+        className="relative h-5 w-9 shrink-0 rounded-full bg-slate-300 transition-colors peer-checked:bg-brand-700 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-600/40 after:absolute after:top-0.5 after:left-0.5 after:size-4 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-4"
       />
     </label>
   )
@@ -172,8 +172,8 @@ export function ChipGroup<T extends string>({
             className={cn(
               'rounded-full border px-3 py-1.5 text-sm transition-colors',
               active
-                ? 'border-brand-600 bg-brand-50 font-medium text-brand-800'
-                : 'border-slate-300 bg-white text-slate-600 hover:border-slate-400',
+                ? 'border-brand-700 bg-brand-700 font-medium text-white hover:bg-brand-800'
+                : 'border-slate-300 bg-surface text-slate-600 hover:border-brand-300 hover:bg-brand-50 hover:text-brand-800',
             )}
           >
             {o.label}
@@ -251,7 +251,7 @@ export function MultiSelect({
       {value.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1.5">
           {value.map((v) => (
-            <span key={v} className="inline-flex items-center gap-1 rounded-full bg-brand-50 py-0.5 pr-1 pl-2.5 text-xs text-brand-800">
+            <span key={v} className="inline-flex items-center gap-1 rounded-full bg-brand-50 py-0.5 pr-1 pl-2.5 text-xs font-medium text-brand-800 ring-1 ring-brand-200 ring-inset">
               {labelOf(v)}
               <button
                 type="button"
@@ -266,7 +266,7 @@ export function MultiSelect({
         </div>
       )}
       {open && (
-        <div className="absolute z-30 mt-1 w-full overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg">
+        <div className="absolute z-30 mt-1 w-full overflow-hidden rounded-lg border border-slate-200 bg-surface shadow-pop">
           <div className="flex items-center gap-2 border-b border-slate-100 px-3 py-2">
             <Search className="size-4 text-slate-400" aria-hidden />
             <input
@@ -290,7 +290,7 @@ export function MultiSelect({
                     aria-selected={active}
                     disabled={disabled}
                     onClick={() => toggle(o.id)}
-                    className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-slate-50 disabled:opacity-40"
+                    className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-brand-50 aria-selected:font-medium aria-selected:text-brand-800 disabled:opacity-40"
                   >
                     <span>
                       {o.label}
@@ -322,8 +322,8 @@ export function EmptyState({
   action?: ReactNode
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 px-6 py-12 text-center">
-      {icon && <div className="mb-3 text-slate-400">{icon}</div>}
+    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-surface px-6 py-12 text-center">
+      {icon && <div className="mb-3 text-brand-300">{icon}</div>}
       <p className="font-semibold text-slate-700">{title}</p>
       {description && <p className="mt-1 text-sm text-slate-500">{description}</p>}
       {action && <div className="mt-4">{action}</div>}
@@ -358,19 +358,19 @@ export function Modal({
   }, [open, onClose])
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 sm:items-center sm:p-4" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/45 sm:items-center sm:p-4" onMouseDown={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="max-h-[90vh] w-full overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:max-w-lg sm:rounded-2xl sm:p-6"
+        className="max-h-[90vh] w-full overflow-y-auto rounded-t-2xl bg-surface p-5 shadow-pop sm:max-w-lg sm:rounded-2xl sm:p-6"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-start justify-between gap-4">
           <h2 id={titleId} className="text-lg font-bold text-slate-900">
             {title}
           </h2>
-          <button onClick={onClose} className="rounded-md p-1 text-slate-400 hover:bg-slate-100" aria-label="닫기">
+          <button onClick={onClose} className="rounded-md p-1 text-slate-400 hover:bg-brand-50 hover:text-brand-800" aria-label="닫기">
             <X className="size-5" />
           </button>
         </div>
@@ -386,9 +386,9 @@ export function StatCard({ label, value, icon, hint }: { label: string; value: R
     <div className="card p-4 sm:p-5">
       <div className="flex items-center justify-between">
         <p className="text-sm text-slate-500">{label}</p>
-        <span className="text-brand-700">{icon}</span>
+        <span className="grid size-9 place-items-center rounded-lg bg-brand-50 text-brand-700">{icon}</span>
       </div>
-      <p className="mt-2 text-2xl font-bold text-slate-900 sm:text-3xl">{value}</p>
+      <p className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">{value}</p>
       {hint && <p className="mt-1 text-xs text-slate-400">{hint}</p>}
     </div>
   )

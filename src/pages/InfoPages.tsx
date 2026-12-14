@@ -126,7 +126,7 @@ export function BusinessPage() {
   ]
   return (
     <div>
-      <section className="border-b border-slate-200 bg-gradient-to-b from-sky-50/60 to-white">
+      <section className="border-b border-line bg-surface">
         <div className="container-page py-14">
           <Tag>기업 서비스</Tag>
           <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">

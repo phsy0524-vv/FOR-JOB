@@ -44,7 +44,7 @@ function AccountMenu() {
       <button
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="flex items-center gap-2 rounded-lg border border-slate-200 py-1.5 pr-2 pl-1.5 text-sm hover:bg-slate-50"
+        className="flex items-center gap-2 rounded-lg border border-slate-200 bg-surface py-1.5 pr-2 pl-1.5 text-sm transition-colors hover:border-brand-300 hover:bg-brand-50/50"
       >
         <span className={cn('grid size-7 place-items-center rounded-md', isStudent ? 'bg-brand-100 text-brand-800' : 'bg-sky-100 text-sky-800')}>
           {isStudent ? <UserRound className="size-4" /> : <Building2 className="size-4" />}
@@ -55,7 +55,7 @@ function AccountMenu() {
       {open && (
         <>
           <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} aria-hidden />
-          <div className="absolute right-0 z-40 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
+          <div className="absolute right-0 z-40 mt-2 w-56 rounded-xl border border-slate-200 bg-surface p-1.5 shadow-pop">
             <div className="px-3 py-2">
               <p className="truncate text-sm font-semibold">{currentUser.displayName}</p>
               <p className="text-xs text-slate-500">
@@ -82,7 +82,7 @@ function AccountMenu() {
             )}
             <button
               onClick={() => switchUser(null)}
-              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-600 hover:bg-slate-50"
+              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-600 hover:bg-brand-50 hover:text-brand-800"
             >
               <LogOut className="size-4" /> 로그아웃
             </button>
@@ -95,7 +95,7 @@ function AccountMenu() {
 
 function MenuLink({ to, children }: { to: string; children: ReactNode }) {
   return (
-    <Link to={to} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">
+    <Link to={to} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-brand-50 hover:text-brand-800">
       {children}
     </Link>
   )
@@ -110,7 +110,7 @@ function Header() {
   const dashboard = currentUser?.role === 'company' ? '/company' : '/me'
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <header className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur">
       <div className="container-page flex h-16 items-center justify-between gap-4">
         <div className="flex items-center gap-8">
           <Logo />
@@ -120,7 +120,10 @@ function Header() {
                 key={n.to}
                 to={n.to}
                 className={({ isActive }) =>
-                  cn('rounded-lg px-3 py-2 text-sm font-medium', isActive ? 'text-brand-800' : 'text-slate-600 hover:text-slate-900')
+                  cn(
+                    'rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+                    isActive ? 'bg-brand-50 font-semibold text-brand-800' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+                  )
                 }
               >
                 {n.label}
@@ -152,7 +155,7 @@ function Header() {
             </>
           )}
           <button
-            className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 md:hidden"
+            className="rounded-lg p-2 text-slate-600 hover:bg-brand-50 hover:text-brand-800 md:hidden"
             onClick={() => setMobileOpen((o) => !o)}
             aria-label={mobileOpen ? '메뉴 닫기' : '메뉴 열기'}
             aria-expanded={mobileOpen}
@@ -162,10 +165,16 @@ function Header() {
         </div>
       </div>
       {mobileOpen && (
-        <nav className="border-t border-slate-100 bg-white md:hidden" aria-label="모바일 메뉴">
+        <nav className="border-t border-slate-100 bg-surface md:hidden" aria-label="모바일 메뉴">
           <div className="container-page flex flex-col py-2">
             {NAV.map((n) => (
-              <NavLink key={n.to} to={n.to} className="rounded-lg px-2 py-3 text-sm font-medium text-slate-700">
+              <NavLink
+                key={n.to}
+                to={n.to}
+                className={({ isActive }) =>
+                  cn('rounded-lg px-2 py-3 text-sm font-medium', isActive ? 'bg-brand-50 px-3 text-brand-800' : 'text-slate-700')
+                }
+              >
                 {n.label}
               </NavLink>
             ))}
@@ -202,7 +211,7 @@ function Footer() {
   const [confirm, setConfirm] = useState(false)
   const isDemo = mode === 'local'
   return (
-    <footer className="mt-16 border-t border-slate-200 bg-slate-50">
+    <footer className="mt-16 border-t border-line bg-surface">
       <div className="container-page grid gap-8 py-10 text-sm text-slate-500 md:grid-cols-[1.5fr_1fr_1fr]">
         <div>
           <Logo />

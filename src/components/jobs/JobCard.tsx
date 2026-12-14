@@ -41,7 +41,7 @@ export function JobCard({
   return (
     <article
       className={cn(
-        'card group relative flex h-full flex-col p-4 transition-shadow hover:border-brand-300 hover:shadow-md sm:p-5',
+        'card group relative flex h-full flex-col p-4 transition-[border-color,box-shadow] hover:border-brand-300 hover:shadow-card-hover sm:p-5',
         !open && 'opacity-70',
       )}
     >
@@ -55,7 +55,7 @@ export function JobCard({
             type="button"
             onClick={() => toggle(job.id)}
             className={cn(
-              'relative z-10 -mt-1 -mr-1 rounded-md p-1.5 transition-colors hover:bg-slate-100',
+              'relative z-10 -mt-1 -mr-1 rounded-md p-1.5 transition-colors hover:bg-brand-50 hover:text-brand-700',
               saved ? 'text-brand-700' : 'text-slate-400',
             )}
             aria-pressed={saved}
@@ -66,7 +66,7 @@ export function JobCard({
         )}
       </div>
 
-      <h3 className="mt-1 line-clamp-2 font-bold text-slate-900 group-hover:text-brand-800">
+      <h3 className="mt-1 line-clamp-2 leading-snug font-bold text-slate-900 group-hover:text-brand-700">
         <Link to={`/jobs/${job.id}`} className="after:absolute after:inset-0">
           {job.title}
         </Link>
@@ -80,19 +80,19 @@ export function JobCard({
 
       <dl className="mt-3 space-y-1 text-sm text-slate-600">
         <div className="flex items-center gap-1.5">
-          <MapPin className="size-4 shrink-0 text-slate-400" aria-hidden />
+          <MapPin className="size-4 shrink-0 text-brand-400" aria-hidden />
           <dt className="sr-only">근무 지역</dt>
           <dd className="truncate">
             {job.workType === '원격 근무' ? '원격(재택) 근무' : districtLabel(regionShort(db, job.regionId), job.locationDetail)}
           </dd>
         </div>
         <div className="flex items-center gap-1.5">
-          <Wallet className="size-4 shrink-0 text-slate-400" aria-hidden />
+          <Wallet className="size-4 shrink-0 text-brand-400" aria-hidden />
           <dt className="sr-only">급여</dt>
-          <dd className="font-semibold text-slate-800">{formatPay(job)}</dd>
+          <dd className="font-semibold text-brand-800">{formatPay(job)}</dd>
         </div>
         <div className="flex items-center gap-1.5">
-          <CalendarDays className="size-4 shrink-0 text-slate-400" aria-hidden />
+          <CalendarDays className="size-4 shrink-0 text-brand-400" aria-hidden />
           <dt className="sr-only">근무 기간</dt>
           <dd>
             {formatShortDate(job.startDate)}~{formatShortDate(job.endDate)} ({periodLabel(job)})
@@ -116,7 +116,7 @@ export function JobCard({
       )}
 
       {showReasons && match && match.reasons.length > 0 && (
-        <ul className="mt-3 space-y-0.5 rounded-lg bg-brand-50/60 px-3 py-2 text-xs text-brand-800">
+        <ul className="mt-3 space-y-0.5 rounded-lg border border-brand-100 bg-brand-50 px-3 py-2 text-xs text-brand-800">
           {match.reasons.slice(0, 3).map((r) => (
             <li key={r}>✓ {r}</li>
           ))}
@@ -126,7 +126,7 @@ export function JobCard({
       <div className="min-h-4 flex-1" aria-hidden />
       <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-xs">
         <span className="text-slate-500">마감 {formatShortDate(job.deadline)}</span>
-        <span className={cn('font-semibold', urgent ? 'text-red-600' : open ? 'text-brand-700' : 'text-slate-400')}>
+        <span className={cn('font-semibold', urgent ? 'text-error' : open ? 'text-brand-700' : 'text-slate-400')}>
           {deadlineLabel(job)}
         </span>
       </div>

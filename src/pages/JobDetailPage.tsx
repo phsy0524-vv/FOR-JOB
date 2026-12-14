@@ -146,10 +146,10 @@ export function JobDetailPage() {
               <Badge tone={open ? (dday <= 3 ? 'red' : 'blue') : 'slate'}>{deadlineLabel(job)}</Badge>
               {job.isSample && <Badge tone="amber">실제 모집 공고 아님</Badge>}
             </div>
-            <div className="mt-5 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-4 text-sm sm:grid-cols-4">
+            <div className="mt-5 grid grid-cols-2 gap-3 rounded-xl border border-brand-100 bg-brand-50/70 p-4 text-sm sm:grid-cols-4">
               <div>
                 <p className="text-xs text-slate-500">급여</p>
-                <p className="mt-0.5 font-bold text-slate-900">{formatPay(job)}</p>
+                <p className="mt-0.5 font-bold text-brand-800">{formatPay(job)}</p>
               </div>
               <div>
                 <p className="text-xs text-slate-500">근무 지역</p>

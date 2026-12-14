@@ -42,7 +42,7 @@ function SectionHeader({ title, description, to, linkLabel = '전체 보기' }: 
 
 function Section({ children, muted }: { children: ReactNode; muted?: boolean }) {
   return (
-    <section className={muted ? 'bg-slate-50 py-12 sm:py-14' : 'py-12 sm:py-14'}>
+    <section className={muted ? 'bg-canvas py-12 sm:py-14' : 'bg-surface py-12 sm:py-14'}>
       <div className="container-page">{children}</div>
     </section>
   )
@@ -101,19 +101,19 @@ export function HomePage() {
   return (
     <>
       {/* 메인 배너 + 통합 검색 */}
-      <section className="border-b border-slate-200 bg-gradient-to-b from-brand-50/70 to-white">
+      <section className="bg-contour bg-brand-800">
         <div className="container-page py-12 sm:py-16">
-          <Badge tone="brand" className="mb-4">
+          <Badge tone="brand" className="mb-4 !bg-white/10 !text-brand-100 !ring-white/20">
             <Sparkles className="size-3" /> 산림 분야 베타 서비스
           </Badge>
-          <h1 className="text-3xl leading-tight font-extrabold tracking-tight text-slate-900 sm:text-4xl lg:text-5xl">
+          <h1 className="text-3xl leading-tight font-bold tracking-tight text-white sm:text-4xl lg:text-[2.75rem]">
             {BRAND.heroTitle}
           </h1>
-          <p className="mt-4 max-w-2xl text-base text-slate-600 sm:text-lg">{BRAND.heroDescription}</p>
+          <p className="mt-4 max-w-2xl text-base text-brand-100 sm:text-lg">{BRAND.heroDescription}</p>
 
-          <form onSubmit={onSearch} className="mt-8 flex max-w-3xl flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm sm:flex-row">
+          <form onSubmit={onSearch} className="mt-8 flex max-w-3xl flex-col gap-2 rounded-2xl bg-surface p-2 shadow-pop ring-1 ring-black/5 sm:flex-row">
             <label className="flex flex-1 items-center gap-2 px-3">
-              <Search className="size-5 shrink-0 text-slate-400" aria-hidden />
+              <Search className="size-5 shrink-0 text-brand-500" aria-hidden />
               <span className="sr-only">검색어</span>
               <input
                 value={keyword}
@@ -123,7 +123,7 @@ export function HomePage() {
               />
             </label>
             <label className="flex items-center gap-2 border-t border-slate-100 px-3 sm:border-t-0 sm:border-l">
-              <MapPin className="size-5 shrink-0 text-slate-400" aria-hidden />
+              <MapPin className="size-5 shrink-0 text-brand-500" aria-hidden />
               <span className="sr-only">근무 지역</span>
               <select value={region} onChange={(e) => setRegion(e.target.value)} className="h-11 w-full bg-transparent text-sm outline-none sm:w-32">
                 <option value="">전국</option>
@@ -134,32 +134,32 @@ export function HomePage() {
                 ))}
               </select>
             </label>
-            <button type="submit" className="h-11 rounded-xl bg-brand-700 px-6 font-semibold text-white hover:bg-brand-800">
+            <button type="submit" className="h-11 rounded-xl bg-brand-700 px-6 font-semibold text-white transition-colors hover:bg-brand-600 active:bg-brand-900">
               검색
             </button>
           </form>
           <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
-            <span className="text-slate-500">인기 키워드</span>
+            <span className="text-brand-200">인기 키워드</span>
             {QUICK_KEYWORDS.map((k) => (
               <Link
                 key={k}
                 to={`/jobs?q=${encodeURIComponent(k)}`}
-                className="rounded-full border border-slate-200 bg-white px-3 py-1 text-slate-600 hover:border-brand-300 hover:text-brand-800"
+                className="rounded-full border border-white/20 bg-white/5 px-3 py-1 text-brand-50 transition-colors hover:border-brand-300 hover:bg-white/10 hover:text-white"
               >
                 #{k}
               </Link>
             ))}
           </div>
 
-          <dl className="mt-10 grid max-w-xl grid-cols-3 gap-4">
+          <dl className="mt-10 grid max-w-xl grid-cols-3 gap-4 border-t border-white/10 pt-6">
             {[
               { label: '모집 중 공고', value: openJobs.length },
               { label: '참여 기업', value: db.companyProfiles.length },
               { label: '등록 대학생', value: db.publicStats?.students ?? db.studentProfiles.length },
             ].map((s) => (
               <div key={s.label}>
-                <dt className="text-xs text-slate-500 sm:text-sm">{s.label}</dt>
-                <dd className="text-2xl font-bold text-slate-900">{s.value}</dd>
+                <dt className="text-xs text-brand-200 sm:text-sm">{s.label}</dt>
+                <dd className="text-2xl font-bold text-white">{s.value}</dd>
               </div>
             ))}
           </dl>
@@ -174,7 +174,7 @@ export function HomePage() {
             <Link
               key={c.id}
               to={`/jobs?category=${c.id}`}
-              className="card flex items-center gap-3 p-3 transition-colors hover:border-brand-300 hover:bg-brand-50/40 sm:p-4"
+              className="card flex items-center gap-3 p-3 transition-[border-color,background-color,box-shadow] hover:border-brand-300 hover:bg-brand-50/40 hover:shadow-card-hover sm:p-4"
             >
               <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-700">
                 <CategoryIcon name={c.icon} className="size-5" />
@@ -280,7 +280,7 @@ export function HomePage() {
 
       {/* 기업 안내 */}
       <Section>
-        <div className="overflow-hidden rounded-2xl bg-brand-900 px-6 py-10 text-white sm:px-10">
+        <div className="bg-contour overflow-hidden rounded-2xl bg-brand-700 px-6 py-10 text-white sm:px-10">
           <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
             <div>
               <p className="text-sm font-medium text-brand-200">기업 담당자이신가요?</p>
