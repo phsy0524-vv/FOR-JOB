@@ -6,7 +6,7 @@ import { createDemoUser } from '../services/operations'
 import { gradeLabel, nameById, namesByIds } from '../lib/lookup'
 import type { User } from '../types'
 import { Badge, Button, Field, cn } from '../components/ui'
-import { EmailLoginPage, SignupChoicePage } from './EmailAuthPages'
+import { LoginChoicePage, SignupChoicePage } from './EmailAuthPages'
 
 interface FromState {
   from?: string
@@ -194,7 +194,7 @@ function DemoSignupPage() {
 
 export function LoginPage() {
   const { mode } = useApp()
-  return mode === 'supabase' ? <EmailLoginPage /> : <DemoLoginPage />
+  return mode === 'supabase' ? <LoginChoicePage /> : <DemoLoginPage />
 }
 
 export function SignupPage() {
@@ -203,7 +203,8 @@ export function SignupPage() {
 }
 
 /** 실제 계정(Supabase) 모드에서만 의미 있는 화면. 데모 모드에서는 데모 가입 화면으로 보냅니다. */
-export function SupabaseOnly({ children }: { children: ReactNode }) {
+export function SupabaseOnly({ children, fallback = '/signup' }: { children: ReactNode; fallback?: string }) {
   const { mode } = useApp()
-  return mode === 'supabase' ? <>{children}</> : <Navigate to="/signup" replace />
+  const state = useLocation().state as unknown
+  return mode === 'supabase' ? <>{children}</> : <Navigate to={fallback} replace state={state} />
 }

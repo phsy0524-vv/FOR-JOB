@@ -11,6 +11,7 @@ import { ApplicantsPage, CompanyDashboardPage, CompanyProfilePage } from './page
 import { JobFormPage } from './pages/company/JobFormPage'
 import {
   AuthCallbackPage,
+  EmailLoginPage,
   CheckEmailPage,
   ForgotPasswordPage,
   ResetPasswordPage,
@@ -31,6 +32,8 @@ export default function App() {
             <Route path="recommend" element={<RecommendPage />} />
             <Route path="business" element={<BusinessPage />} />
             <Route path="login" element={<LoginPage />} />
+            <Route path="login/student" element={<SupabaseOnly fallback="/login"><EmailLoginPage key="student" role="student" /></SupabaseOnly>} />
+            <Route path="login/company" element={<SupabaseOnly fallback="/login"><EmailLoginPage key="company" role="company" /></SupabaseOnly>} />
             <Route path="signup" element={<SignupPage />} />
             <Route path="signup/student" element={<SupabaseOnly><SignupFormPage key="student" role="student" /></SupabaseOnly>} />
             <Route path="signup/company" element={<SupabaseOnly><SignupFormPage key="company" role="company" /></SupabaseOnly>} />

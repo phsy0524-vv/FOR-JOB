@@ -67,30 +67,108 @@ function ResendButton({ email, className }: { email: string; className?: string 
 
 // ───────────── 로그인 ─────────────
 
-export function EmailLoginPage() {
-  const { signIn, currentUser } = useApp()
+const ROLE_LABEL = { student: '대학생 회원', company: '기업 회원' } as const
+
+type LoginState = { from?: string; role?: 'student' | 'company' } | null
+
+/** 회원 유형 선택 카드 (로그인·회원가입 공용) */
+function RoleChoiceList({ basePath, state }: { basePath: '/login' | '/signup'; state?: LoginState }) {
+  const options = [
+    { role: 'student', icon: <GraduationCap className="size-6" />, desc: '전공을 살린 아르바이트를 찾고 지원해요', tone: 'bg-brand-100 text-brand-800' },
+    { role: 'company', icon: <Building2 className="size-6" />, desc: '전공 역량을 갖춘 대학생을 채용해요', tone: 'bg-sky-100 text-sky-800' },
+  ] as const
+  return (
+    <div className="space-y-3">
+      {options.map((o) => (
+        <Link
+          key={o.role}
+          to={`${basePath}/${o.role}`}
+          state={state ?? undefined}
+          className="card flex items-center gap-4 p-5 transition-colors hover:border-brand-300 hover:bg-brand-50/40"
+        >
+          <span className={cn('grid size-12 shrink-0 place-items-center rounded-xl', o.tone)}>{o.icon}</span>
+          <span className="flex-1">
+            <span className="block font-bold text-slate-900">{ROLE_LABEL[o.role]}</span>
+            <span className="text-sm text-slate-500">{o.desc}</span>
+          </span>
+          <ChevronRight className="size-5 text-slate-400" aria-hidden />
+        </Link>
+      ))}
+    </div>
+  )
+}
+
+// ───────────── 로그인: 유형 선택 ─────────────
+
+export function LoginChoicePage() {
+  const { currentUser } = useApp()
+  const state = useLocation().state as LoginState
+  if (currentUser) return <Navigate to={state?.from ?? '/start'} replace />
+  // 지원하기·공고 등록처럼 유형이 정해진 곳에서 왔으면 바로 해당 로그인 화면으로
+  if (state?.role) return <Navigate to={`/login/${state.role}`} replace state={state} />
+  return (
+    <AuthCard title="로그인" description="회원 유형을 선택해 주세요.">
+      <RoleChoiceList basePath="/login" />
+      <p className="mt-6 text-center text-sm text-slate-500">
+        아직 회원이 아니신가요?{' '}
+        <Link to="/signup" className="font-semibold text-brand-700 hover:underline">
+          회원가입
+        </Link>
+      </p>
+    </AuthCard>
+  )
+}
+
+// ───────────── 로그인: 입력 폼 ─────────────
+
+/**
+ * 방금 로그인 버튼을 누른 화면의 회원 유형.
+ * 로그인 직후 데이터를 다시 불러오는 동안 화면이 새로 그려져도 유지되도록 컴포넌트 밖에 둡니다.
+ */
+let pendingLoginRole: 'student' | 'company' | null = null
+let loginNoticeShown = false
+
+export function EmailLoginPage({ role }: { role: 'student' | 'company' }) {
+  const { signIn, currentUser, notify } = useApp()
   const navigate = useNavigate()
-  const from = (useLocation().state as { from?: string } | null)?.from
+  const from = (useLocation().state as LoginState)?.from
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [unconfirmed, setUnconfirmed] = useState(false)
   const [busy, setBusy] = useState(false)
+  // 로그인되어 있으면 이동합니다. 이 화면에서 방금 로그인했는데 고른 유형과 계정 유형이 다르면(A안)
+  // 로그인은 그대로 하고, 원래 가려던 곳 대신 그 계정의 첫 화면으로 보내며 안내합니다.
+  useEffect(() => {
+    if (!currentUser) return
+    const wrongRole = pendingLoginRole !== null && currentUser.role !== pendingLoginRole
+    if (wrongRole && !loginNoticeShown) {
+      loginNoticeShown = true
+      notify(currentUser.role === 'company' ? '기업 회원 계정이라 기업 화면으로 이동했어요.' : '대학생 회원 계정이라 대학생 화면으로 이동했어요.', 'info')
+    }
+    navigate(wrongRole ? '/start' : (from ?? '/start'), { replace: true })
+    // 개발 모드에서 effect가 두 번 실행돼도 같은 곳으로 가도록 정리는 다음 틱에 합니다.
+    window.setTimeout(() => {
+      pendingLoginRole = null
+      loginNoticeShown = false
+    }, 0)
+  }, [currentUser, from, navigate, notify])
 
-  if (currentUser) return <Navigate to={from ?? '/start'} replace />
+  if (currentUser) return null
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!email.trim() || !password) return setError('이메일과 비밀번호를 입력해 주세요.')
     setBusy(true)
+    pendingLoginRole = role
     const err = await signIn(email, password)
-    setBusy(false)
     if (err) {
+      pendingLoginRole = null
+      setBusy(false)
       setError(err)
       setUnconfirmed(err.includes('이메일 인증'))
       return
     }
-    navigate(from ?? '/start', { replace: true })
   }
 
   const clear = () => {
@@ -99,7 +177,10 @@ export function EmailLoginPage() {
   }
 
   return (
-    <AuthCard title="로그인" description="대학생·기업 회원 모두 이메일로 로그인합니다.">
+    <AuthCard
+      title={`${ROLE_LABEL[role]} 로그인`}
+      description={role === 'student' ? '대학생 회원으로 가입한 이메일로 로그인해 주세요.' : '기업 회원으로 가입한 담당자 이메일로 로그인해 주세요.'}
+    >
       <form onSubmit={submit} className="card space-y-4 p-6" noValidate>
         <Field label="이메일" htmlFor="login-email">
           <input id="login-email" type="email" autoComplete="email" className="input" value={email} onChange={(e) => { setEmail(e.target.value); clear() }} />
@@ -116,11 +197,17 @@ export function EmailLoginPage() {
           <Link to="/forgot-password" className="text-slate-500 hover:text-slate-800">
             비밀번호 찾기
           </Link>
-          <Link to="/signup" className="font-semibold text-brand-700 hover:underline">
-            회원가입
+          <Link to={`/signup/${role}`} className="font-semibold text-brand-700 hover:underline">
+            {ROLE_LABEL[role]}가입
           </Link>
         </div>
       </form>
+      <p className="mt-6 text-center text-sm text-slate-500">
+        {role === 'student' ? '기업 담당자이신가요?' : '대학생이신가요?'}{' '}
+        <Link to={`/login/${role === 'student' ? 'company' : 'student'}`} state={from ? { from } : undefined} className="font-semibold text-brand-700 hover:underline">
+          {ROLE_LABEL[role === 'student' ? 'company' : 'student']} 로그인
+        </Link>
+      </p>
     </AuthCard>
   )
 }
@@ -130,24 +217,9 @@ export function EmailLoginPage() {
 export function SignupChoicePage() {
   const { currentUser } = useApp()
   if (currentUser) return <Navigate to="/start" replace />
-  const options = [
-    { to: '/signup/student', icon: <GraduationCap className="size-6" />, title: '대학생 회원', desc: '전공을 살린 아르바이트를 찾고 지원해요', tone: 'bg-brand-100 text-brand-800' },
-    { to: '/signup/company', icon: <Building2 className="size-6" />, title: '기업 회원', desc: '전공 역량을 갖춘 대학생을 채용해요', tone: 'bg-sky-100 text-sky-800' },
-  ]
   return (
     <AuthCard title="회원가입" description="회원 유형을 선택해 주세요. 가입 후에는 유형을 바꿀 수 없습니다.">
-      <div className="space-y-3">
-        {options.map((o) => (
-          <Link key={o.to} to={o.to} className="card flex items-center gap-4 p-5 transition-colors hover:border-brand-300 hover:bg-brand-50/40">
-            <span className={cn('grid size-12 shrink-0 place-items-center rounded-xl', o.tone)}>{o.icon}</span>
-            <span className="flex-1">
-              <span className="block font-bold text-slate-900">{o.title}</span>
-              <span className="text-sm text-slate-500">{o.desc}</span>
-            </span>
-            <ChevronRight className="size-5 text-slate-400" aria-hidden />
-          </Link>
-        ))}
-      </div>
+      <RoleChoiceList basePath="/signup" />
       <p className="mt-6 text-center text-sm text-slate-500">
         이미 회원이신가요?{' '}
         <Link to="/login" className="font-semibold text-brand-700 hover:underline">
