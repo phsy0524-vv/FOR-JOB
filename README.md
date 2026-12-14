@@ -72,7 +72,7 @@ src/
 환경 변수가 없으면 **LocalStorage 데모 모드**, 있으면 **Supabase 모드**(이메일 로그인, 데이터 공유)로 동작합니다.
 
 1. [supabase.com](https://supabase.com)에서 새 프로젝트 생성 (Region: Northeast Asia (Seoul) 권장)
-2. **SQL Editor**에서 `0001_init.sql` → `0002_signup_verification.sql` → `0003_other_certifications.sql` → `0004_job_categories_v2.sql` → `0005_delete_account.sql` 순서로 실행 (모두 `supabase/migrations/`)
+2. **SQL Editor**에서 `0001_init.sql` → `0002_signup_verification.sql` → `0003_other_certifications.sql` → `0004_job_categories_v2.sql` → `0005_delete_account.sql` → `0006_nts_business_check.sql` 순서로 실행 (모두 `supabase/migrations/`)
    - 시연용 샘플이 필요하면 `supabase/seed.sql`도 실행합니다. 실제 운영으로 넘어갈 때는 `supabase/remove_sample_data.sql`로 샘플만 지웁니다.
 3. **Project Settings → API**의 Project URL과 anon(publishable) 키를 아래에 입력
    - 로컬: `.env.example`을 `.env.local`로 복사 후 값 입력 → `npm run dev`
@@ -113,6 +113,11 @@ Supabase 기본 메일 서버는 **프로젝트 팀원 주소로만, 시간당 2
 - `supabase/migrations/0003_other_certifications.sql`: 학생 '기타 자격증'(직접 입력), 공개 통계에서 샘플 제외
 - `supabase/migrations/0004_job_categories_v2.sql`: 직무 카테고리 10개로 개편 (없어진 직무는 합쳐진 직무로 이동)
 - `supabase/migrations/0005_delete_account.sql`: 회원 탈퇴 RPC `delete_my_account()` (본인 계정만, 관련 데이터는 외래키로 함께 삭제)
+- `supabase/migrations/0006_nts_business_check.sql`: 사업자등록번호 국세청 상태조회. 기업 회원은 계속사업자만 가입(가입 트리거에서 강제)
+  - 실행 전 공공데이터포털에서 "국세청_사업자등록정보 진위확인 및 상태조회 서비스"를 활용신청하고,
+    SQL Editor에서 `select vault.create_secret('발급받은_인증키(Decoding)', 'nts_service_key');` 로 키를 저장합니다.
+    키는 저장소·`.env`·채팅에 남기지 않습니다.
+  - 국세청 조회가 실패하면(키 미설정·장애) 기업 가입은 막히고 다시 시도하라는 안내가 나옵니다. 학생 가입은 영향 없음.
 - `supabase/remove_sample_data.sql`: 시연용 샘플(is_sample) 삭제. 실제 회원·공고와 기준 정보는 유지
 - `supabase/email-templates/`: 한국어 인증·비밀번호 재설정 메일
 - `supabase/seed.sql`: 샘플 데이터 (`npm run seed:sql`로 재생성, 날짜는 실행 시점 기준 상대값)

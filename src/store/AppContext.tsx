@@ -13,6 +13,8 @@ import { friendlyAuthError, isSupabaseMode, loadRemoteDatabase, persistRemoteCha
 import { DomainError, deleteAccount as deleteAccountLocal } from '../services/operations'
 import { certifications, industries, jobCategories, majors, regions, skills } from '../data/masterData'
 import { computeMatch, type MatchResult } from '../lib/matching'
+import { isValidBusinessNumber } from '../lib/validation'
+import { toBusinessCheckResult, type BusinessCheckResult } from '../lib/businessCheck'
 
 export interface Toast {
   id: number
@@ -52,6 +54,8 @@ interface AppState {
   /** [Supabase 모드] 이메일 로그인·가입 */
   signIn: (email: string, password: string) => Promise<string | null>
   signUp: (input: SignUpInput) => Promise<SignUpResult>
+  /** [Supabase 모드] 사업자등록번호 국세청 상태조회 (계속사업자면 'active') */
+  checkBusinessNumber: (businessNumber: string) => Promise<BusinessCheckResult>
   /** 인증 메일 재발송. 실패 시 오류 메시지 */
   resendConfirmation: (email: string) => Promise<string | null>
   /** 비밀번호 재설정 메일 발송 */
@@ -247,6 +251,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return { ok: true, needsEmailConfirm: !data.session }
   }, [])
 
+  const checkBusinessNumber = useCallback(async (businessNumber: string): Promise<BusinessCheckResult> => {
+    const digits = businessNumber.replace(/\D/g, '')
+    if (!isValidBusinessNumber(digits)) return 'invalid_format'
+    if (!supabase) return 'error'
+    const { data, error } = await supabase.rpc('check_business_number', { p_business_number: digits })
+    if (error) {
+      console.error(error)
+      return 'error'
+    }
+    return toBusinessCheckResult(data)
+  }, [])
+
   const resendConfirmation = useCallback(async (email: string) => {
     if (!supabase) return '로그인 서버가 설정되지 않았습니다.'
     const { error } = await supabase.auth.resend({
@@ -350,6 +366,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     switchUser,
     signIn,
     signUp,
+    checkBusinessNumber,
     resendConfirmation,
     sendPasswordReset,
     updatePassword,

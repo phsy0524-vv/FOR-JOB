@@ -421,7 +421,7 @@ export function ApplicantsPage() {
 const VERIFICATION_LABEL: Record<CompanyVerification['status'], { text: string; tone: string }> = {
   unverified: { text: '미확인', tone: 'bg-slate-100 text-slate-600' },
   format_ok: { text: '형식 확인됨', tone: 'bg-sky-100 text-sky-800' },
-  verified: { text: '진위 확인 완료', tone: 'bg-brand-100 text-brand-800' },
+  verified: { text: '국세청 확인 완료', tone: 'bg-brand-100 text-brand-800' },
   rejected: { text: '확인 불가', tone: 'bg-red-100 text-red-700' },
 }
 
@@ -434,7 +434,7 @@ function VerificationNotice({ verification }: { verification?: CompanyVerificati
       <span className="text-slate-500">사업자등록번호</span>
       <strong className="text-slate-900">{verification.businessNumber ? formatBusinessNumber(verification.businessNumber) : '미입력'}</strong>
       <span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', label.tone)}>{label.text}</span>
-      {verification.status === 'format_ok' && <span className="text-xs text-slate-400">국세청 진위 확인은 추후 지원 예정입니다.</span>}
+      {verification.status === 'format_ok' && <span className="text-xs text-slate-400">국세청 조회 연동 전에 가입해 번호 형식만 확인된 계정입니다.</span>}
     </div>
   )
 }

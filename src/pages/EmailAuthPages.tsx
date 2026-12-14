@@ -5,6 +5,7 @@ import { useApp } from '../store/AppContext'
 import { authLinkError, initialAuthUrl } from '../services/supabase'
 import { formatBusinessNumber, isValidBusinessNumber, isValidEmail, onlyDigits, passwordError } from '../lib/validation'
 import { Button, ButtonLink, Field, cn } from '../components/ui'
+import { BUSINESS_SIGNUP_REJECTED, businessCheckMessage, type BusinessCheckResult } from '../lib/businessCheck'
 
 /** Supabase 모드 회원가입·로그인·인증 화면 모음 */
 
@@ -274,13 +275,33 @@ function AgreementBox({ value, onChange, error }: { value: Agreements; onChange:
 }
 
 export function SignupFormPage({ role }: { role: 'student' | 'company' }) {
-  const { signUp, currentUser } = useApp()
+  const { signUp, checkBusinessNumber, currentUser } = useApp()
   const navigate = useNavigate()
   const isCompany = role === 'company'
   const [f, setF] = useState({ name: '', managerName: '', businessNumber: '', email: '', password: '', confirm: '' })
   const [agree, setAgree] = useState<Agreements>({ terms: false, privacy: false, marketing: false })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
+  // 마지막 국세청 조회 결과 (번호를 바꾸면 자동으로 무효)
+  const [bizCheck, setBizCheck] = useState<{ number: string; result: BusinessCheckResult } | null>(null)
+  const [checking, setChecking] = useState(false)
+  const bizDigits = onlyDigits(f.businessNumber)
+  const currentCheck = bizCheck && bizCheck.number === bizDigits ? bizCheck.result : null
+
+  /** 국세청 조회. 이미 같은 번호로 조회했으면 다시 부르지 않습니다(오류였던 경우는 재시도). */
+  const runBusinessCheck = async (): Promise<BusinessCheckResult> => {
+    if (currentCheck && currentCheck !== 'error') return currentCheck
+    if (!isValidBusinessNumber(f.businessNumber)) {
+      setErrors((e) => ({ ...e, businessNumber: businessCheckMessage('invalid_format') }))
+      return 'invalid_format'
+    }
+    setChecking(true)
+    const result = await checkBusinessNumber(bizDigits)
+    setChecking(false)
+    setBizCheck({ number: bizDigits, result })
+    setErrors((e) => ({ ...e, businessNumber: result === 'active' ? '' : businessCheckMessage(result) }))
+    return result
+  }
 
   if (currentUser) return <Navigate to="/start" replace />
 
@@ -307,6 +328,10 @@ export function SignupFormPage({ role }: { role: 'student' | 'company' }) {
       document.getElementById(`su-${Object.keys(v)[0]}`)?.focus()
       return
     }
+    if (isCompany && (await runBusinessCheck()) !== 'active') {
+      document.getElementById('su-businessNumber')?.focus()
+      return
+    }
     setBusy(true)
     const r = await signUp({
       role,
@@ -318,7 +343,8 @@ export function SignupFormPage({ role }: { role: 'student' | 'company' }) {
       agreements: agree,
     })
     setBusy(false)
-    if (!r.ok) return setErrors({ form: r.error })
+    // 가입 트리거가 국세청 확인에서 거부하면 Supabase는 원인 없이 "Database error ..."만 돌려줍니다.
+    if (!r.ok) return setErrors({ form: isCompany && /database error/i.test(r.error) ? BUSINESS_SIGNUP_REJECTED : r.error })
     if (r.needsEmailConfirm) navigate('/signup/check-email', { replace: true, state: { email: f.email.trim() } })
     else navigate('/start?new=1', { replace: true })
   }
@@ -343,15 +369,31 @@ export function SignupFormPage({ role }: { role: 'student' | 'company' }) {
         </Field>
         {isCompany && (
           <>
-            <Field label="사업자등록번호" required error={errors.businessNumber} hint="형식과 검증번호를 확인합니다. 실제 등록 여부 확인은 추후 진행됩니다." htmlFor="su-businessNumber">
-              <input
-                id="su-businessNumber"
-                inputMode="numeric"
-                placeholder="000-00-00000"
-                className={input('businessNumber')}
-                value={f.businessNumber}
-                onChange={(e) => set('businessNumber', formatBusinessNumber(e.target.value))}
-              />
+            <Field
+              label="사업자등록번호"
+              required
+              error={errors.businessNumber}
+              hint={currentCheck === 'active' ? undefined : '국세청에서 사업자 상태를 조회합니다. 계속사업자만 가입할 수 있습니다.'}
+              htmlFor="su-businessNumber"
+            >
+              <div className="flex gap-2">
+                <input
+                  id="su-businessNumber"
+                  inputMode="numeric"
+                  placeholder="000-00-00000"
+                  className={cn(input('businessNumber'), 'flex-1')}
+                  value={f.businessNumber}
+                  onChange={(e) => set('businessNumber', formatBusinessNumber(e.target.value))}
+                />
+                <Button variant="outline" onClick={() => void runBusinessCheck()} disabled={checking || busy}>
+                  {checking ? '조회 중…' : '사업자 조회'}
+                </Button>
+              </div>
+              {currentCheck === 'active' && !errors.businessNumber && (
+                <p className="mt-1 flex items-center gap-1 text-xs font-medium text-success" role="status">
+                  <CheckCircle2 className="size-3.5" aria-hidden /> {businessCheckMessage('active')}
+                </p>
+              )}
             </Field>
             <Field label="담당자 이름" required error={errors.managerName} htmlFor="su-managerName">
               <input id="su-managerName" className={input('managerName')} value={f.managerName} maxLength={20} autoComplete="name" onChange={(e) => set('managerName', e.target.value)} />
@@ -378,8 +420,8 @@ export function SignupFormPage({ role }: { role: 'student' | 'company' }) {
           />
         </div>
         <FormError message={errors.form} />
-        <Button type="submit" size="lg" className="w-full" disabled={busy}>
-          {busy ? '가입 중…' : '가입하고 인증 메일 받기'}
+        <Button type="submit" size="lg" className="w-full" disabled={busy || checking}>
+          {busy ? '가입 중…' : checking ? '사업자 확인 중…' : '가입하고 인증 메일 받기'}
         </Button>
       </form>
     </AuthCard>
