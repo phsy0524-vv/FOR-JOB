@@ -22,6 +22,22 @@ export interface Toast {
 
 export type SignUpResult = { ok: true; needsEmailConfirm: boolean } | { ok: false; error: string }
 
+export interface SignUpInput {
+  role: 'student' | 'company'
+  email: string
+  password: string
+  /** 학생 이름 또는 기업명 */
+  displayName: string
+  /** 기업: 담당자명 */
+  managerName?: string
+  /** 기업: 사업자등록번호(숫자 10자리) */
+  businessNumber?: string
+  agreements: { terms: boolean; privacy: boolean; marketing: boolean }
+}
+
+/** 인증 메일 링크가 돌아올 주소 (Supabase URL Configuration의 Redirect URLs에 등록 필요) */
+export const authRedirect = (path: string) => `${window.location.origin}${path}`
+
 interface AppState {
   /** 'local' = LocalStorage 데모 모드, 'supabase' = 실제 DB·로그인 */
   mode: 'local' | 'supabase'
@@ -35,7 +51,13 @@ interface AppState {
   switchUser: (userId: string | null) => void
   /** [Supabase 모드] 이메일 로그인·가입 */
   signIn: (email: string, password: string) => Promise<string | null>
-  signUp: (email: string, password: string, role: 'student' | 'company', displayName: string) => Promise<SignUpResult>
+  signUp: (input: SignUpInput) => Promise<SignUpResult>
+  /** 인증 메일 재발송. 실패 시 오류 메시지 */
+  resendConfirmation: (email: string) => Promise<string | null>
+  /** 비밀번호 재설정 메일 발송 */
+  sendPasswordReset: (email: string) => Promise<string | null>
+  /** 재설정 링크로 들어온 상태에서 새 비밀번호 저장 */
+  updatePassword: (password: string) => Promise<string | null>
   /**
    * 비즈니스 연산 실행. 화면에는 즉시 반영하고(낙관적 업데이트) 저장소에 기록합니다.
    * 실패 시 오류 토스트 후 null. Supabase 저장이 서버에서 거부되면 최신 데이터로 되돌립니다.
@@ -115,7 +137,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!supabase) return
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       // 로그인 사용자가 바뀌면 RLS로 볼 수 있는 데이터도 달라지므로 다시 불러옵니다.
-      if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'USER_UPDATED') {
+      if (
+        event === 'INITIAL_SESSION' ||
+        event === 'SIGNED_IN' ||
+        event === 'SIGNED_OUT' ||
+        event === 'USER_UPDATED' ||
+        event === 'PASSWORD_RECOVERY'
+      ) {
         setReady(false)
         setUserId(session?.user.id ?? null)
         // 콜백 안에서 Supabase를 바로 호출하면 교착될 수 있어 다음 틱으로 미룹니다.
@@ -189,21 +217,52 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return error ? friendlyAuthError(error.message) : null
   }, [])
 
-  const signUp = useCallback(
-    async (email: string, password: string, role: 'student' | 'company', displayName: string): Promise<SignUpResult> => {
-      if (!supabase) return { ok: false, error: '로그인 서버가 설정되지 않았습니다.' }
-      const { data, error } = await supabase.auth.signUp({
-        email: email.trim(),
-        password,
-        options: { data: { role, display_name: displayName.trim() } },
-      })
-      if (error) return { ok: false, error: friendlyAuthError(error.message) }
-      // 같은 이메일이 이미 있으면 Supabase는 오류 대신 identities가 빈 사용자를 돌려줍니다.
-      if (data.user && data.user.identities?.length === 0) return { ok: false, error: '이미 가입된 이메일입니다. 로그인해 주세요.' }
-      return { ok: true, needsEmailConfirm: !data.session }
-    },
-    [],
-  )
+  const signUp = useCallback(async (input: SignUpInput): Promise<SignUpResult> => {
+    if (!supabase) return { ok: false, error: '로그인 서버가 설정되지 않았습니다.' }
+    const { data, error } = await supabase.auth.signUp({
+      email: input.email.trim(),
+      password: input.password,
+      options: {
+        emailRedirectTo: authRedirect('/auth/callback'),
+        // 가입 트리거(handle_new_user)가 이 값으로 사용자·프로필·동의 기록을 만듭니다.
+        data: {
+          role: input.role,
+          display_name: input.displayName.trim(),
+          manager_name: input.managerName?.trim() ?? '',
+          business_number: input.businessNumber ?? '',
+          terms: input.agreements.terms,
+          privacy: input.agreements.privacy,
+          marketing: input.agreements.marketing,
+        },
+      },
+    })
+    if (error) return { ok: false, error: friendlyAuthError(error.message) }
+    // 같은 이메일이 이미 있으면 Supabase는 오류 대신 identities가 빈 사용자를 돌려줍니다.
+    if (data.user && data.user.identities?.length === 0) return { ok: false, error: '이미 가입된 이메일입니다. 로그인해 주세요.' }
+    return { ok: true, needsEmailConfirm: !data.session }
+  }, [])
+
+  const resendConfirmation = useCallback(async (email: string) => {
+    if (!supabase) return '로그인 서버가 설정되지 않았습니다.'
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email: email.trim(),
+      options: { emailRedirectTo: authRedirect('/auth/callback') },
+    })
+    return error ? friendlyAuthError(error.message) : null
+  }, [])
+
+  const sendPasswordReset = useCallback(async (email: string) => {
+    if (!supabase) return '로그인 서버가 설정되지 않았습니다.'
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: authRedirect('/reset-password') })
+    return error ? friendlyAuthError(error.message) : null
+  }, [])
+
+  const updatePassword = useCallback(async (password: string) => {
+    if (!supabase) return '로그인 서버가 설정되지 않았습니다.'
+    const { error } = await supabase.auth.updateUser({ password })
+    return error ? friendlyAuthError(error.message) : null
+  }, [])
 
   const resetDemo = useCallback(() => {
     if (isSupabaseMode) return
@@ -251,6 +310,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     switchUser,
     signIn,
     signUp,
+    resendConfirmation,
+    sendPasswordReset,
+    updatePassword,
     mutate,
     resetDemo,
     reload,

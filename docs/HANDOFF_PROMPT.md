@@ -9,12 +9,14 @@
 
 ```
 이 저장소는 "FOR:JOB"(부제: 전공알바 · MAJOR JOB)이라는 전공 특화 대학생 아르바이트 매칭 플랫폼 MVP다.
-창업아이디어 공모전 시연용으로 시작했고, 지금은 Supabase 연동 직전 단계다. 아래 맥락을 읽고 이어서 작업해 줘.
+창업아이디어 공모전 시연용으로 시작했고, 지금은 Supabase 실서버에 연결되어 실제 이메일 인증 회원가입까지 동작한다. 아래 맥락을 읽고 이어서 작업해 줘.
 답변과 UI 문구는 한국어로 한다.
 
 ## 1. 저장소·배포
 - GitHub: https://github.com/phsy0524-vv/FOR-JOB (main 브랜치, push하면 Vercel이 자동 배포)
-- 배포: https://for-job-kappa.vercel.app (현재 Vercel에 Supabase 환경 변수가 없어 LocalStorage 데모 모드로 동작)
+- 배포: https://for-job-kappa.vercel.app (Vercel Production/Preview에 VITE_SUPABASE_URL·VITE_SUPABASE_ANON_KEY 설정됨 → Supabase 모드)
+- Supabase: 0001·0002·seed 실행 완료, Confirm email 켬. 로컬은 .env.local(커밋 안 함)에 같은 두 값을 넣는다.
+  비로그인 방문자에게 권한 없는 표는 요청하지 않으며(MEMBER_ONLY_TABLES), 권한 없음(42501)은 빈 목록으로 처리한다.
 - 시작: git clone → npm install → npm run dev (http://localhost:5173)
 - 검증 명령: npm test (Vitest 31개), npm run build (tsc + vite), npx oxlint
 - 샘플 SQL 재생성: npm run seed:sql → supabase/seed.sql
@@ -61,6 +63,7 @@ React 19 + TypeScript + Vite 8 + Tailwind CSS v4(@tailwindcss/vite) + React Rout
   추천 확인(매칭 100%) → 지원 → 기업 지원자 확인 → 선발 → 마이페이지 반영 → 새로고침 유지. 배포 주소에서도 통과
 - 모바일 390px/360px에서 주요 10개 페이지 가로 넘침 없음
 - PGlite(내장 PostgreSQL)에 Supabase 인증 환경을 흉내 내 0001_init.sql + seed.sql + RLS 33개 항목 검증 통과
+- 0002_signup_verification.sql(동의 기록·사업자번호·users 본인만 조회) 22개 항목 검증 통과
 - 아직 실제 Supabase 프로젝트에서는 검증하지 않음
 
 ## 6. 과거에 겪은 함정
@@ -69,14 +72,14 @@ React 19 + TypeScript + Vite 8 + Tailwind CSS v4(@tailwindcss/vite) + React Rout
 - supabase.auth.onAuthStateChange 콜백 안에서 Supabase를 바로 호출하면 교착될 수 있어 setTimeout으로 미룬다.
 
 ## 7. 다음 할 일 (우선순위 순)
-1. 사용자가 Supabase 프로젝트를 만든다(Region: Seoul) → SQL Editor에서 0001_init.sql, seed.sql 순서로 실행 →
-   Authentication > Email에서 베타 기간 "Confirm email" 끄기 권장 → Project URL과 anon 키를 받는다.
-2. 로컬 .env.local에 VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY 입력 후 실제 DB로 가입(기업·학생 각 1개) →
-   공고 등록 → 지원 → 선발 시나리오를 브라우저로 검증한다. 문제는 고치고 테스트를 추가한다.
+1. 사용자가 Supabase 프로젝트를 만든다(Region: Seoul) → SQL Editor에서 0001_init.sql, 0002_signup_verification.sql, seed.sql 순서로 실행 →
+   README의 "이메일 인증 설정"대로 Gmail SMTP(앱 비밀번호)·Rate Limits·URL Configuration·한국어 템플릿을 설정 → Project URL과 anon 키를 받는다.
+   (Supabase 기본 메일은 팀원 주소로만 시간당 약 2통이라 실제 가입 불가. 무료 프로젝트는 사용자 지정 SMTP가 있어야 템플릿 수정 가능)
+2. 로컬 .env.local에 VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY 입력 후 실제 메일로 가입(기업·학생 각 1개) → 인증 메일 → 공고 등록 → 지원 → 선발,
+   비밀번호 재설정까지 브라우저로 검증한다. 문제는 고치고 테스트를 추가한다.
 3. Vercel Settings > Environment Variables에 같은 두 값을 넣고 Redeploy → 배포 주소에서 재검증.
-   Confirm email을 켤 경우 Supabase URL Configuration의 Site URL을 배포 주소로 설정.
-4. 이후 후보: 비밀번호 재설정, 회원 탈퇴, 지원 시점 매칭 점수를 서버 함수로 이동, 서버 검색·페이지네이션,
-   관리자 페이지(기업 인증·공고 검수), 이용약관/개인정보처리방침 페이지, 매칭 결과 백테스팅(실제 선발 데이터 확보 후).
+4. 이후 후보: 회원 탈퇴, 사업자등록번호 국세청 진위 확인(공공데이터포털 API, 서버 함수에서 호출), 지원 시점 매칭 점수를 서버 함수로 이동, 서버 검색·페이지네이션,
+   관리자 페이지(기업 인증·공고 검수), 이용약관/개인정보 초안의 전문가 검토, 도메인 구매 후 Resend/Brevo로 메일 전환, 매칭 결과 백테스팅(실제 선발 데이터 확보 후).
 5. 실서비스 전 확인 필요(법률): 직업안정법상 직업정보제공사업 신고 또는 직업소개사업 등록 해당 여부, 개인정보보호법 대응.
 
 먼저 저장소를 clone해 npm install, npm test, npm run build로 상태를 확인한 뒤, 7번의 다음 할 일 중 어디서부터 할지 나에게 확인해 줘.

@@ -7,12 +7,21 @@ import type { Database } from '../types'
  * 컬럼 단위 권한(예: 기업은 지원 상태만 변경)과 충돌하지 않습니다.
  */
 
-export type SyncedField = 'users' | 'studentProfiles' | 'companyProfiles' | 'jobPosts' | 'applications' | 'bookmarks'
+export type SyncedField =
+  | 'users'
+  | 'studentProfiles'
+  | 'companyProfiles'
+  | 'companyVerifications'
+  | 'jobPosts'
+  | 'applications'
+  | 'bookmarks'
 
 export const SYNCED_TABLES: { field: SyncedField; table: string; key: string }[] = [
   { field: 'users', table: 'users', key: 'id' },
   { field: 'studentProfiles', table: 'student_profiles', key: 'userId' },
   { field: 'companyProfiles', table: 'company_profiles', key: 'userId' },
+  // 조회 전용(앱에서 수정하지 않음). 0002 마이그레이션 이후 존재
+  { field: 'companyVerifications', table: 'company_verifications', key: 'userId' },
   { field: 'jobPosts', table: 'job_posts', key: 'id' },
   { field: 'applications', table: 'applications', key: 'id' },
   { field: 'bookmarks', table: 'bookmarks', key: 'id' },
@@ -62,9 +71,9 @@ export interface TableChanges {
 export function computeChanges(prev: Database, next: Database): TableChanges[] {
   const result: TableChanges[] = []
   for (const { field, table, key } of SYNCED_TABLES) {
-    const before = prev[field] as unknown as Row[]
-    const after = next[field] as unknown as Row[]
-    if (before === after) continue
+    const before = (prev[field] ?? []) as unknown as Row[]
+    const after = (next[field] ?? []) as unknown as Row[]
+    if (prev[field] === next[field]) continue
     const beforeMap = new Map(before.map((r) => [String(r[key]), r]))
     const afterMap = new Map(after.map((r) => [String(r[key]), r]))
     const change: TableChanges = { table, keyColumn: camelToSnake(key), inserts: [], updates: [], deletes: [] }

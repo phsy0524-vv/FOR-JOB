@@ -72,16 +72,44 @@ src/
 환경 변수가 없으면 **LocalStorage 데모 모드**, 있으면 **Supabase 모드**(이메일 로그인, 데이터 공유)로 동작합니다.
 
 1. [supabase.com](https://supabase.com)에서 새 프로젝트 생성 (Region: Northeast Asia (Seoul) 권장)
-2. **SQL Editor**에서 `supabase/migrations/0001_init.sql` → `supabase/seed.sql` 순서로 실행
-3. **Authentication → Sign In / Providers → Email**: 베타 기간에는 *Confirm email*을 끄면 가입 즉시 로그인됩니다.
-   켜 둘 경우 **Authentication → URL Configuration**의 Site URL을 배포 주소로 설정하세요.
-4. **Project Settings → API**의 Project URL과 anon(publishable) 키를 아래에 입력
+2. **SQL Editor**에서 `0001_init.sql` → `0002_signup_verification.sql` → `seed.sql` 순서로 실행 (모두 `supabase/` 폴더)
+3. **Project Settings → API**의 Project URL과 anon(publishable) 키를 아래에 입력
    - 로컬: `.env.example`을 `.env.local`로 복사 후 값 입력 → `npm run dev`
    - Vercel: Settings → Environment Variables에 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` 추가 → Redeploy
    - service_role(secret) 키는 절대 넣지 마세요.
 
+### 이메일 인증 설정 (무료: Gmail SMTP)
+Supabase 기본 메일 서버는 **프로젝트 팀원 주소로만, 시간당 2통 정도만** 보내므로 실제 가입에는 쓸 수 없습니다.
+도메인이 생기기 전까지는 **서비스 전용 Gmail 계정의 SMTP**(무료, 하루 약 500통)를 씁니다.
+
+1. 서비스 전용 Gmail 계정 생성 → Google 계정 **2단계 인증** 켜기 → [앱 비밀번호](https://myaccount.google.com/apppasswords) 16자리 발급
+2. Supabase **Authentication → Emails → SMTP Settings** → Enable custom SMTP
+   - Sender email: 그 Gmail 주소 / Sender name: `FOR:JOB`
+   - Host `smtp.gmail.com` / Port `465` / Username: Gmail 주소 / Password: 앱 비밀번호(공백 없이)
+3. **Authentication → Rate Limits**: 이메일 발송 한도를 시간당 30 → 필요에 맞게(예: 100) 조정
+4. **Authentication → Sign In / Providers → Email**: *Confirm email* 켜기, 최소 비밀번호 길이 8
+5. **Authentication → URL Configuration**
+   - Site URL: `https://for-job-kappa.vercel.app`
+   - Redirect URLs: `http://localhost:5173/**`, `https://for-job-kappa.vercel.app/**`
+6. **Authentication → Emails → Templates**에 `supabase/email-templates/`의 한국어 템플릿 붙여넣기
+   (Confirm signup, Reset password. 제목은 각 파일 맨 위 주석 참고)
+
+> 나중에 도메인(예: forjob.kr)을 사면 Resend(무료 하루 100통) 또는 Brevo(무료 하루 300통)로 바꾸고
+> SPF·DKIM을 설정하세요. 스팸함으로 갈 확률이 크게 줄고, 보내는 주소도 `no-reply@도메인`이 됩니다.
+
+### 가입·인증 흐름
+- `/signup` → 대학생/기업 선택 → `/signup/student`, `/signup/company`
+  - 기업: 기업명, 사업자등록번호(형식·검증번호 확인), 담당자 이름
+  - 공통: 이메일, 비밀번호(8자 이상, 영문+숫자), 필수 약관·개인정보 동의, 선택 마케팅 수신
+- `/signup/check-email`: 인증 메일 안내, 60초 간격 재발송
+- 메일 링크 → `/auth/callback`: 인증 완료 후 프로필 작성 화면으로 이동 (만료 링크는 재발송 안내)
+- `/forgot-password` → 메일 링크 → `/reset-password`: 비밀번호 재설정
+- 사업자등록번호는 지금은 형식 확인(`format_ok`)까지만 하며, 국세청 진위 확인 API 연동은 다음 단계입니다.
+
 ### 구조
 - `supabase/migrations/0001_init.sql`: 테이블, 제약조건, 가입 트리거, RLS 정책(권한은 서버에서 보장)
+- `supabase/migrations/0002_signup_verification.sql`: 약관 동의 기록, 기업 사업자등록번호(`company_verifications`), users 본인만 조회
+- `supabase/email-templates/`: 한국어 인증·비밀번호 재설정 메일
 - `supabase/seed.sql`: 샘플 데이터 (`npm run seed:sql`로 재생성, 날짜는 실행 시점 기준 상대값)
 - `src/services/supabase.ts`: 로그인 사용자 권한으로 데이터 로딩, 변경분 저장
 - `src/services/sync.ts`: 화면의 변경 전/후를 비교해 바뀐 행·컬럼만 서버로 전송
@@ -99,4 +127,5 @@ src/
 ### 알려진 한계 (베타)
 - 데이터를 한 번에 최대 1000행까지 불러옵니다. 공고가 많아지면 서버 검색·페이지네이션이 필요합니다.
 - 매칭 점수(지원 시점)는 브라우저에서 계산해 저장합니다. 정식 서비스에서는 서버 함수로 옮기는 것이 안전합니다.
-- 비밀번호 재설정, 회원 탈퇴, 관리자 페이지는 아직 없습니다.
+- 회원 탈퇴, 관리자 페이지(기업 인증 승인), 사업자 진위 확인은 아직 없습니다.
+- 이용약관·개인정보 안내(`/terms`, `/privacy`)는 베타 초안이며 정식 출시 전 전문가 검토가 필요합니다.

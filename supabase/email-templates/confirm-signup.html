@@ -1,0 +1,23 @@
+<!-- FOR:JOB · 회원가입 인증 메일
+     Supabase 대시보드 → Authentication → Emails → Templates → "Confirm signup" 에 붙여넣기
+     제목(Subject): [FOR:JOB] 이메일 인증을 완료해 주세요
+     ※ 사용자 지정 SMTP를 연결해야 템플릿 수정이 저장됩니다. -->
+<div style="margin:0;padding:32px 16px;background:#f1f5f9;font-family:'Apple SD Gothic Neo','Malgun Gothic',sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:16px;">
+    <tr><td style="padding:32px 32px 8px;">
+      <p style="margin:0;font-size:20px;font-weight:800;color:#166534;">FOR:JOB</p>
+      <p style="margin:4px 0 0;font-size:12px;color:#64748b;">전공 특화 대학생 아르바이트 매칭</p>
+    </td></tr>
+    <tr><td style="padding:16px 32px 8px;">
+      <h1 style="margin:0 0 12px;font-size:18px;color:#0f172a;">이메일 인증을 완료해 주세요</h1>
+      <p style="margin:0;font-size:14px;line-height:1.7;color:#334155;">FOR:JOB 회원가입을 환영합니다.<br>아래 버튼을 누르면 <strong>{{ .Email }}</strong> 계정의 인증이 완료됩니다.</p>
+    </td></tr>
+    <tr><td style="padding:20px 32px;">
+      <a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:14px 28px;background:#15803d;color:#ffffff;font-size:15px;font-weight:700;text-decoration:none;border-radius:10px;">이메일 인증하기</a>
+    </td></tr>
+    <tr><td style="padding:0 32px 32px;">
+      <p style="margin:0;font-size:12px;line-height:1.6;color:#94a3b8;">본인이 가입하지 않았다면 이 메일을 무시해 주세요. 인증하지 않은 계정은 사용할 수 없습니다.<br>버튼이 눌리지 않으면 아래 주소를 브라우저에 붙여넣어 주세요.<br><span style="word-break:break-all;color:#64748b;">{{ .ConfirmationURL }}</span></p>
+    </td></tr>
+  </table>
+  <p style="max-width:480px;margin:16px auto 0;font-size:11px;color:#94a3b8;text-align:center;">본 메일은 발신 전용입니다. · FOR:JOB 베타</p>
+</div>

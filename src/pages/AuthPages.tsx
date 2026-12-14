@@ -1,12 +1,12 @@
-import { useState, type FormEvent } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useState, type FormEvent, type ReactNode } from 'react'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { Building2, ChevronRight, GraduationCap, ShieldAlert } from 'lucide-react'
 import { useApp } from '../store/AppContext'
 import { createDemoUser } from '../services/operations'
 import { gradeLabel, nameById, namesByIds } from '../lib/lookup'
 import type { User } from '../types'
 import { Badge, Button, Field, cn } from '../components/ui'
-import { EmailLoginPage, EmailSignupPage } from './EmailAuthPages'
+import { EmailLoginPage, SignupChoicePage } from './EmailAuthPages'
 
 interface FromState {
   from?: string
@@ -199,5 +199,11 @@ export function LoginPage() {
 
 export function SignupPage() {
   const { mode } = useApp()
-  return mode === 'supabase' ? <EmailSignupPage /> : <DemoSignupPage />
+  return mode === 'supabase' ? <SignupChoicePage /> : <DemoSignupPage />
+}
+
+/** 실제 계정(Supabase) 모드에서만 의미 있는 화면. 데모 모드에서는 데모 가입 화면으로 보냅니다. */
+export function SupabaseOnly({ children }: { children: ReactNode }) {
+  const { mode } = useApp()
+  return mode === 'supabase' ? <>{children}</> : <Navigate to="/signup" replace />
 }

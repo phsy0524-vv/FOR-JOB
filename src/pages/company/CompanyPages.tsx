@@ -17,7 +17,8 @@ import { APPLICATION_STATUS, gradeLabel, nameById, namesByIds } from '../../lib/
 import { deadlineLabel, formatPay, isJobOpen } from '../../lib/jobs'
 import { computeMatch } from '../../lib/matching'
 import { formatDate, formatDateTime, formatWeekdays } from '../../lib/date'
-import { COMPANY_TYPES, type ApplicationStatus, type CompanyProfile, type JobPost } from '../../types'
+import { formatBusinessNumber } from '../../lib/validation'
+import { COMPANY_TYPES, type ApplicationStatus, type CompanyProfile, type CompanyVerification, type JobPost } from '../../types'
 import { MatchBadge, MatchDetail } from '../../components/jobs/Match'
 import { Badge, Button, ButtonLink, ChipGroup, EmptyState, Field, Modal, SampleBadge, StatCard, Tag, cn } from '../../components/ui'
 
@@ -413,6 +414,27 @@ export function ApplicantsPage() {
 
 // ───────────── 기업 정보 관리 ─────────────
 
+const VERIFICATION_LABEL: Record<CompanyVerification['status'], { text: string; tone: string }> = {
+  unverified: { text: '미확인', tone: 'bg-slate-100 text-slate-600' },
+  format_ok: { text: '형식 확인됨', tone: 'bg-sky-100 text-sky-800' },
+  verified: { text: '진위 확인 완료', tone: 'bg-brand-100 text-brand-800' },
+  rejected: { text: '확인 불가', tone: 'bg-red-100 text-red-700' },
+}
+
+/** 사업자등록번호 확인 상태 (실제 계정 모드에서 가입한 기업만 존재) */
+function VerificationNotice({ verification }: { verification?: CompanyVerification }) {
+  if (!verification) return null
+  const label = VERIFICATION_LABEL[verification.status]
+  return (
+    <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">
+      <span className="text-slate-500">사업자등록번호</span>
+      <strong className="text-slate-900">{verification.businessNumber ? formatBusinessNumber(verification.businessNumber) : '미입력'}</strong>
+      <span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', label.tone)}>{label.text}</span>
+      {verification.status === 'format_ok' && <span className="text-xs text-slate-400">국세청 진위 확인은 추후 지원 예정입니다.</span>}
+    </div>
+  )
+}
+
 export function CompanyProfilePage() {
   const { db, currentUser, companyProfile, mutate } = useApp()
   const navigate = useNavigate()
@@ -441,6 +463,7 @@ export function CompanyProfilePage() {
     <div className="container-page max-w-3xl py-8">
       <h1 className="text-2xl font-bold text-slate-900">기업 정보 관리</h1>
       <p className="mt-1 text-sm text-slate-500">공고 상세 페이지에 표시되는 기업 정보입니다. 시연용 가상 정보를 입력하세요.</p>
+      <VerificationNotice verification={db.companyVerifications?.find((v) => v.userId === currentUser!.id)} />
       <form onSubmit={submit} className="card mt-6 space-y-5 p-5 sm:p-6" noValidate>
         <div className="grid gap-5 sm:grid-cols-2">
           <Field label="기업명" required error={errors.companyName} htmlFor="c-companyName">

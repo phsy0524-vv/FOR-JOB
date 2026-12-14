@@ -73,6 +73,10 @@ export interface User {
   email: string
   isSample: boolean
   createdAt: DateTimeString
+  /** [Supabase 모드] 약관 동의 시각 */
+  termsAgreedAt?: DateTimeString | null
+  privacyAgreedAt?: DateTimeString | null
+  marketingOptIn?: boolean
 }
 
 export type Weekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun'
@@ -111,6 +115,16 @@ export interface CompanyProfile {
   intro: string
   /** 주요 업무 분야 = 직무 카테고리 id 목록 */
   businessCategoryIds: ID[]
+  updatedAt: DateTimeString
+}
+
+/** 기업 인증 정보 (본인만 조회. Supabase 모드 전용) */
+export type CompanyVerificationStatus = 'unverified' | 'format_ok' | 'verified' | 'rejected'
+
+export interface CompanyVerification {
+  userId: ID
+  businessNumber: string | null
+  status: CompanyVerificationStatus
   updatedAt: DateTimeString
 }
 
@@ -196,6 +210,8 @@ export interface Database {
   jobPosts: JobPost[]
   applications: Application[]
   bookmarks: Bookmark[]
+  /** Supabase 모드: 본인 기업 인증 정보 */
+  companyVerifications?: CompanyVerification[]
   /** Supabase 모드: 학생 프로필은 RLS로 숨겨지므로 공개 통계만 별도로 받습니다. */
   publicStats?: { students: number }
 }
